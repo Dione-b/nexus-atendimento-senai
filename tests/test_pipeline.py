@@ -19,9 +19,9 @@ from apps.accounts.models import User
 from apps.conversations.models import Conversation, Message
 from apps.knowledge.models import Chunk, Document
 from apps.rag import pipeline, retriever
-from apps.rag.embeddings import EmbeddingError
 from apps.rag.generator import GenerationResult
 from apps.rag.models import Retrieval
+from apps.rag.retriever import RetrievalError
 
 # Vetores de teste (mesma dimensão do modelo real) para o pgvector.
 def _vetor(posicao=0):
@@ -73,10 +73,10 @@ class RespostaComInformacaoTests(PipelineTestCase):
     def test_resposta_fundamentada_com_fonte_identificada(self, retrieve, generate):
         retrieve.return_value = [
             {
-                "chunk": self.chunk,
+                "chunk_id": self.chunk.pk,
                 "content": "O prazo de devolução é de 30 dias.",
                 "source": "Política de devolução",
-                "similarity": 0.91,
+                "score": 0.91,
             }
         ]
         generate.return_value = GenerationResult(
@@ -111,10 +111,10 @@ class RespostaComInformacaoTests(PipelineTestCase):
         """RN09: pergunta, resposta e cada trecho recuperado ficam registrados."""
         retrieve.return_value = [
             {
-                "chunk": self.chunk,
+                "chunk_id": self.chunk.pk,
                 "content": "O prazo de devolução é de 30 dias.",
                 "source": "Política de devolução",
-                "similarity": 0.91,
+                "score": 0.91,
             }
         ]
         generate.return_value = GenerationResult(
@@ -139,10 +139,10 @@ class RespostaComInformacaoTests(PipelineTestCase):
         """As mensagens anteriores são repassadas ao LLM (contexto)."""
         retrieve.return_value = [
             {
-                "chunk": self.chunk,
+                "chunk_id": self.chunk.pk,
                 "content": "O prazo é 30 dias.",
                 "source": "Política",
-                "similarity": 0.9,
+                "score": 0.9,
             }
         ]
         generate.return_value = GenerationResult(
@@ -215,10 +215,10 @@ class MesmoPipelineTests(PipelineTestCase):
     def test_canais_produzem_o_mesmo_fluxo(self, retrieve, generate):
         retrieve.return_value = [
             {
-                "chunk": self.chunk,
+                "chunk_id": self.chunk.pk,
                 "content": "O prazo de devolução é de 30 dias.",
                 "source": "Política de devolução",
-                "similarity": 0.91,
+                "score": 0.91,
             }
         ]
         generate.return_value = GenerationResult(
@@ -244,7 +244,7 @@ class MesmoPipelineTests(PipelineTestCase):
     @mock.patch.object(pipeline.retriever, "retrieve")
     def test_falha_na_busca_de_embeddings_usa_fallback(self, retrieve):
         """Falha de infraestrutura vira mensagem amigável, sem dados internos."""
-        retrieve.side_effect = EmbeddingError("HTTP 500: erro")
+        retrieve.side_effect = RetrievalError("HTTP 500: erro")
 
         resultado = pipeline.answer_question(
             "Qual o prazo?", self.conversa_web
@@ -252,7 +252,7 @@ class MesmoPipelineTests(PipelineTestCase):
 
         self.assertTrue(resultado.fallback)
         self.assertNotIn("HTTP 500", resultado.text)
-        self.assertNotIn("EmbeddingError", resultado.text)
+        self.assertNotIn("RetrievalError", resultado.text)
 
 
 class RetrieverTests(PipelineTestCase):
@@ -274,6 +274,7 @@ class RetrieverTests(PipelineTestCase):
         self.assertEqual(resultados[0]["source"], "Política de devolução")
 
     @mock.patch.object(retriever, "embed_texts")
+    @override_settings(RAG_SCORE_THRESHOLD=0.5)
     def test_limiar_descarta_trechos_pouco_similares(self, embed):
         """US17/RN04: trecho abaixo de RAG_SCORE_THRESHOLD não é usado."""
         embed.return_value = [_vetor(0)]
@@ -310,5 +311,5 @@ class RetrieverTests(PipelineTestCase):
         item = resultados[0]
         self.assertEqual(item["source"], "Política de devolução")
         self.assertEqual(item["content"], "O prazo de devolução é de 30 dias.")
-        self.assertEqual(item["chunk"], self.chunk)
-        self.assertAlmostEqual(item["similarity"], 1.0, places=3)
+        self.assertEqual(item["chunk_id"], self.chunk.pk)
+        self.assertAlmostEqual(item["score"], 1.0, places=3)

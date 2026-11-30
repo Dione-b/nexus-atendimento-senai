@@ -25,7 +25,7 @@ from apps.conversations.models import Conversation, Message
 from apps.rag.models import Retrieval
 
 from . import generator, retriever
-from .embeddings import EmbeddingError
+from .retriever import RetrievalError
 
 logger = logging.getLogger("apps.rag.pipeline")
 
@@ -80,8 +80,9 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
 
     try:
         chunks = retriever.retrieve(question)
-    except EmbeddingError:
-        # API de embeddings fora do ar: resposta amigável, sem dados internos.
+    except RetrievalError:
+        # Busca indisponível (embeddings/banco): mensagem amigável,
+        # sem expor dados internos (seção 13 do README).
         logger.exception("recuperacao_falhou pergunta=%r", question)
         return _reply(conversation, generator.FALLBACK_MESSAGE, [], fallback=True)
 
@@ -118,8 +119,8 @@ def _reply(
         [
             Retrieval(
                 message=resposta,
-                chunk=chunk["chunk"],
-                similarity=chunk["similarity"],
+                chunk_id=chunk["chunk_id"],
+                similarity=chunk["score"],
             )
             for chunk in chunks
         ]
@@ -128,9 +129,9 @@ def _reply(
     sources = [
         Source(
             document=chunk["source"],
-            chunk_id=chunk["chunk"].pk,
+            chunk_id=chunk["chunk_id"],
             content=chunk["content"],
-            similarity=chunk["similarity"],
+            similarity=chunk["score"],
         )
         for chunk in chunks
     ]
