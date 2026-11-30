@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('knowledge', '0004_document_error_message'),
+        ('knowledge', '0005_alter_chunk_embedding'),
     ]
 
     operations = [

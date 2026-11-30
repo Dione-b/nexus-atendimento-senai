@@ -1,29 +1,45 @@
-# Arquivo de ambiente local (nunca versionar)
+# Arquivo de ambiente local (nunca versionar) — contém chaves de API
 .env
+.env.local
+*.env.local
 
 # Ambiente virtual
 .venv/
 venv/
 env/
+ENV/
 
 # Python
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
+build/
+dist/
+sdist/
+wheels/
 
 # Django
 db.sqlite3
+db.sqlite3-journal
+local_settings.py
 staticfiles/
+static_root/
 media/
 
 # Mídia enviada (base de conhecimento) — só o .gitkeep é versionado
 documents/*
 !documents/.gitkeep
 
+# Segredos alternativos (caso alguém renomeie um arquivo)
+secrets.py
+credentials.py
+
 # Editores e IDEs
 .idea/
 .vscode/
 *.swp
+*.swo
 
 # Sistema operacional
 .DS_Store
@@ -32,4 +48,11 @@ Thumbs.db
 # Logs e cobertura
 *.log
 .coverage
+.coverage.*
 htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Docker (sobrescritas locais, se existirem)
+docker-compose.override.yml
