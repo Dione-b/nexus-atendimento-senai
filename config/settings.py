@@ -159,7 +159,7 @@ EMBEDDING_MAX_RETRIES = int(env("EMBEDDING_MAX_RETRIES", "3"))
 EMBEDDING_BACKOFF = float(env("EMBEDDING_BACKOFF", "1"))
 
 # ---------------------------------------------------------------------
-# Recuperação semântica (Sprint 03 - issue #9, US19)
+# Recuperação semântica e pipeline de respostas (issues #9 e #12, US19)
 # ---------------------------------------------------------------------
 # Quantidade máxima de trechos devolvidos por busca.
 RAG_TOP_K = int(env("RAG_TOP_K", "5"))
@@ -172,6 +172,10 @@ RAG_SCORE_THRESHOLD = float(env("RAG_SCORE_THRESHOLD", "0"))
 # Tempo máximo da busca no PostgreSQL, em milissegundos (RNF Desempenho).
 # Aplicado como statement_timeout: a query é cancelada se ultrapassar.
 RAG_TIMEOUT_MS = int(env("RAG_TIMEOUT_MS", "2000"))
+
+# Aviso exibido quando não há conhecimento suficiente (US17, RN04).
+# Vazio = usar o padrão embutido no código (pipeline.INSUFFICIENT_MESSAGE).
+RAG_INSUFFICIENT_MESSAGE = env("RAG_INSUFFICIENT_MESSAGE", "")
 
 # Falha na subida do servidor, com mensagem clara, em vez de quebrar em
 # produção: o RNF de Portabilidade só vale com valores válidos.
