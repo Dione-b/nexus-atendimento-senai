@@ -141,6 +141,11 @@ EMBEDDING_MODEL = env("EMBEDDING_MODEL", "nomic-embed-text")
 # (nomic-embed-text = 768). Usada também no campo `Chunk.embedding`.
 EMBEDDING_DIMENSIONS = int(env("EMBEDDING_DIMENSIONS", "768"))
 
+# Parametros de chunking (issue #6). Tamanho e sobreposicao configuraveis
+# por variaveis de ambiente (unidade: caracteres).
+CHUNK_SIZE = int(env("CHUNK_SIZE", "500"))
+CHUNK_OVERLAP = int(env("CHUNK_OVERLAP", "50"))
+
 # Quantidade de textos enviados por requisição em lote.
 EMBEDDING_BATCH_SIZE = int(env("EMBEDDING_BATCH_SIZE", "100"))
 
