@@ -1,0 +1,7 @@
+<ul>
+  {% for m in mensagens %}
+    <li><strong>{{ m.get_role_display }}:</strong> {{ m.content }}</li>
+  {% empty %}
+    <li>Nenhuma mensagem ainda.</li>
+  {% endfor %}
+</ul>
