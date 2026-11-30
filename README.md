@@ -214,9 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **24%**
+# **28%**
 
-6 de 25 tarefas
+7 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -232,7 +232,7 @@ Configurar Django Admin
 
 **Sprint 02 — Base de conhecimento**
 
-1/4
+2/4
 
 Implementar upload de documentos
 

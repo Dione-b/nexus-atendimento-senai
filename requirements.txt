@@ -9,6 +9,9 @@ python-dotenv>=1.0
 # Driver PostgreSQL (obrigatório para o PostgreSQL + pgvector)
 psycopg[binary]>=3.2
 
+# Extração de texto de PDF (issue #6)
+pypdf>=4.0
+
 # Cliente oficial da API da Anthropic (Claude) — apps/rag/generator.py
 anthropic>=2.14
 
