@@ -140,6 +140,11 @@ EMBEDDING_MODEL = env("EMBEDDING_MODEL", "text-embedding-3-small")
 # (ex.: text-embedding-3-small = 1536). Usada também no campo `Chunk.embedding`.
 EMBEDDING_DIMENSIONS = int(env("EMBEDDING_DIMENSIONS", "1536"))
 
+# Parametros de chunking (issue #6). Tamanho e sobreposicao configuraveis
+# por variaveis de ambiente (unidade: caracteres).
+CHUNK_SIZE = int(env("CHUNK_SIZE", "500"))
+CHUNK_OVERLAP = int(env("CHUNK_OVERLAP", "50"))
+
 # Quantidade de textos enviados por requisição em lote.
 EMBEDDING_BATCH_SIZE = int(env("EMBEDDING_BATCH_SIZE", "100"))
 
