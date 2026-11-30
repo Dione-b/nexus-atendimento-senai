@@ -153,6 +153,20 @@ EMBEDDING_MAX_RETRIES = int(env("EMBEDDING_MAX_RETRIES", "3"))
 EMBEDDING_BACKOFF = float(env("EMBEDDING_BACKOFF", "1"))
 
 # ---------------------------------------------------------------------
+# RAG — recuperação semântica e pipeline de respostas (issues #9 e #12)
+# ---------------------------------------------------------------------
+# Quantidade máxima de trechos recuperados por pergunta (top_k).
+RAG_TOP_K = int(env("RAG_TOP_K", "4"))
+
+# Similaridade mínima (0 a 1) para o trecho participar da resposta.
+# Trechos abaixo do limiar são descartados (US17, RN04).
+RAG_SCORE_THRESHOLD = float(env("RAG_SCORE_THRESHOLD", "0.3"))
+
+# Aviso exibido quando não há conhecimento suficiente (US17, RN04).
+# Vazio = usar o padrão embutido no código (pipeline.INSUFFICIENT_MESSAGE).
+RAG_INSUFFICIENT_MESSAGE = env("RAG_INSUFFICIENT_MESSAGE", "")
+
+# ---------------------------------------------------------------------
 # Validação de senha
 # ---------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
