@@ -1,0 +1,295 @@
+/*
+ * base.css — estilos base do projeto Nexus Atendimento.
+ * Abordagem mobile-first: primeiro o layout de telas pequenas,
+ * depois ajustes em media queries para telas maiores.
+ */
+
+/* --------------------------------------------------------------------------
+   Variáveis do projeto
+   -------------------------------------------------------------------------- */
+:root {
+    /* Cores */
+    --color-primary: #2563eb;
+    --color-primary-dark: #1d4ed8;
+    --color-background: #f8fafc;
+    --color-surface: #ffffff;
+    --color-text: #0f172a;
+    --color-text-muted: #64748b;
+    --color-border: #e2e8f0;
+    --color-success: #16a34a;
+    --color-danger: #dc2626;
+
+    /* Tipografia */
+    --font-family-base: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-size-base: 1rem;
+    --font-size-sm: 0.875rem;
+    --font-size-lg: 1.125rem;
+
+    /* Espaçamento */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+
+    /* Layout */
+    --max-width: 64rem;
+    --border-radius: 0.5rem;
+}
+
+/* --------------------------------------------------------------------------
+   Reset mínimo
+   -------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    min-height: 100vh;
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+    color: var(--color-text);
+    background-color: var(--color-background);
+}
+
+img,
+picture,
+video,
+canvas,
+svg {
+    display: block;
+    max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+    font: inherit;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    overflow-wrap: break-word;
+}
+
+a {
+    color: var(--color-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Layout mobile-first
+   -------------------------------------------------------------------------- */
+.site-header,
+.site-main,
+.site-footer {
+    width: 100%;
+    max-width: var(--max-width);
+    margin-inline: auto;
+    padding-inline: var(--space-md);
+}
+
+.site-header {
+    padding-block: var(--space-md);
+    background-color: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.site-header__brand {
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.site-main {
+    padding-block: var(--space-lg);
+}
+
+.site-footer {
+    padding-block: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+/* --------------------------------------------------------------------------
+   Formulários, cartões e listas (base de conhecimento)
+   -------------------------------------------------------------------------- */
+h1 {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-sm);
+}
+
+h2 {
+    font-size: var(--font-size-base);
+    margin-block: var(--space-lg) var(--space-sm);
+}
+
+.card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-md);
+    margin-block: var(--space-md);
+}
+
+.formulario {
+    display: grid;
+    gap: var(--space-md);
+}
+
+.campo {
+    display: grid;
+    gap: var(--space-xs);
+}
+
+.campo input[type="text"],
+.campo input[type="file"] {
+    width: 100%;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    background-color: var(--color-surface);
+}
+
+.ajuda {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+}
+
+.erro {
+    font-size: var(--font-size-sm);
+    color: var(--color-danger);
+}
+
+.erros {
+    margin: 0;
+    padding-left: var(--space-lg);
+    list-style: disc;
+}
+
+.botao {
+    justify-self: start;
+    padding: var(--space-sm) var(--space-md);
+    border: 0;
+    border-radius: var(--border-radius);
+    background-color: var(--color-primary);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.botao:hover {
+    background-color: var(--color-primary-dark);
+}
+
+.mensagens {
+    margin-block: var(--space-md);
+    padding: 0;
+    list-style: none;
+}
+
+.mensagem {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--border-radius);
+    margin-bottom: var(--space-xs);
+}
+
+.mensagem--success {
+    background-color: #dcfce7;
+    color: var(--color-success);
+}
+
+.mensagem--error {
+    background-color: #fee2e2;
+    color: var(--color-danger);
+}
+
+.documentos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-sm);
+}
+
+.documento {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-sm) var(--space-md);
+}
+
+.documento__titulo {
+    font-weight: 600;
+}
+
+.documento__meta {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.badge {
+    padding: 0.125rem var(--space-sm);
+    border-radius: 999px;
+    font-size: var(--font-size-sm);
+    background-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.badge--pendente {
+    background-color: #fef3c7;
+    color: #b45309;
+}
+
+.badge--indexado {
+    background-color: #dcfce7;
+    color: var(--color-success);
+}
+
+.badge--erro {
+    background-color: #fee2e2;
+    color: var(--color-danger);
+}
+
+.vazio {
+    color: var(--color-text-muted);
+}
+
+.site-nav {
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-sm);
+}
+
+.site-nav a {
+    margin-right: var(--space-md);
+}
+
+/* --------------------------------------------------------------------------
+   Ajustes para telas maiores
+   -------------------------------------------------------------------------- */
+@media (min-width: 48rem) {
+    body {
+        font-size: var(--font-size-lg);
+    }
+}

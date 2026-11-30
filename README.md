@@ -214,13 +214,13 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **0%**
+# **24%**
 
-0 de 25 tarefas
+6 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
-0/4
+4/4
 
 Configurar Django
 
@@ -232,7 +232,7 @@ Configurar Django Admin
 
 **Sprint 02 — Base de conhecimento**
 
-0/4
+1/4
 
 Implementar upload de documentos
 
@@ -244,7 +244,7 @@ Implementar indexação vetorial
 
 **Sprint 03 — RAG**
 
-0/4
+1/4
 
 Implementar busca semântica
 
@@ -352,14 +352,18 @@ Arquitetura multi-tenant
 
 Algumas definições não foram fornecidas inicialmente. Adotei o nome fictício Nexus, uma arquitetura de monólito modular, pgvector e Django Templates como propostas para simplificar o desenvolvimento.
 
+Decisões registradas:
+
+- **Provedor e modelo de LLM:** Anthropic (família Claude), consumido pela API oficial da Anthropic (`anthropic`). O modelo é configurável por `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`), a chave por `ANTHROPIC_API_KEY`, e o system prompt e a mensagem de fallback por `LLM_SYSTEM_PROMPT` e `LLM_FALLBACK_MESSAGE` (ver `.env.example`). Detalhes na issue #28 e implementação em `apps/rag/generator.py` (issue #11).
+
 Ainda precisam ser definidos:
 
-- Provedor e modelo de LLM.
-- Modelo de embeddings.
 - Estratégia de chunking e recuperação.
 - Segmento comercial da empresa fictícia.
 - Autenticação dos clientes e identificação entre canais.
 - Infraestrutura de hospedagem.
 - Métricas e limites aceitáveis de qualidade, custo e latência.
+
+**Decisão registrada — Modelo de embeddings (issue #7):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), modelo padrão `text-embedding-3-small` com 1536 dimensões. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.

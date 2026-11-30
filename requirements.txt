@@ -1,0 +1,19 @@
+# Dependências do projeto Nexus Atendimento (Sprint 01 — Fundação)
+
+# Framework web e administração
+Django>=5.2
+
+# Leitura do arquivo .env (configuração portável por variáveis de ambiente)
+python-dotenv>=1.0
+
+# Driver PostgreSQL (obrigatório para o PostgreSQL + pgvector)
+psycopg[binary]>=3.2
+
+# Cliente oficial da API da Anthropic (Claude) — apps/rag/generator.py
+anthropic>=2.14
+
+# Campos vetoriais e indices (HNSW) para o Django - issue #3
+pgvector>=0.5
+
+# Cliente HTTP para a API de embeddings (compatível com OpenAI) — issue #7
+requests>=2.32

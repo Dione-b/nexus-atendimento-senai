@@ -1,70 +1,58 @@
-# === Segredos e configuração local ===
-# Nunca versionar: contém chaves de API
+# Arquivo de ambiente local (nunca versionar) — contém chaves de API
 .env
 .env.local
 *.env.local
 
-# === Ambiente virtual Python ===
+# Ambiente virtual
 .venv/
 venv/
 env/
 ENV/
 
-# === Python ===
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib60/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
+build/
+dist/
+sdist/
+wheels/
 
-# === Gerenciadores de pacotes ===
-# Se usar uv/pip-tools, descomente o que precisar:
-# uv.lock
-# poetry.lock
-
-# === Django ===
-*.log
-local_settings.py
+# Django
 db.sqlite3
 db.sqlite3-journal
-media/
+local_settings.py
 staticfiles/
 static_root/
+media/
 
-# === Segredos alternativos (caso alguém renomeie) ===
+# Mídia enviada (base de conhecimento) — só o .gitkeep é versionado
+documents/*
+!documents/.gitkeep
+
+# Segredos alternativos (caso alguém renomeie um arquivo)
 secrets.py
 credentials.py
 
-# === Editores e SO ===
-.vscode/
+# Editores e IDEs
 .idea/
+.vscode/
 *.swp
 *.swo
+
+# Sistema operacional
 .DS_Store
 Thumbs.db
 
-# === Cobertura / testes ===
+# Logs e cobertura
+*.log
 .coverage
 .coverage.*
 htmlcov/
 .pytest_cache/
-.tox/
 .mypy_cache/
 .ruff_cache/
 
-# === Docker ===
+# Docker (sobrescritas locais, se existirem)
 docker-compose.override.yml
