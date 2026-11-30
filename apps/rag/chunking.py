@@ -258,14 +258,20 @@ def process_document(
     except Exception as exc:
         logger.exception("Falha na extração do documento %s: %s", getattr(document, "pk", "?"), exc)
         document.status = Document.Status.ERRO
-        document.error_message = str(exc)
+        document.error_message = (
+            "Não foi possível ler o arquivo. Verifique se ele não está "
+            "corrompido ou incompleto e envie novamente."
+        )
         document.save(update_fields=["status", "error_message"])
         return []
 
     if not text or not text.strip():
         logger.warning("Documento %s sem texto extraível.", getattr(document, "pk", "?"))
         document.status = Document.Status.ERRO
-        document.error_message = "Nenhum texto extraível do arquivo."
+        document.error_message = (
+            "O arquivo não tem texto selecionável (ex.: PDF escaneado ou "
+            "salvo como imagem). Envie uma versão com texto."
+        )
         document.save(update_fields=["status", "error_message"])
         return []
 
@@ -275,7 +281,7 @@ def process_document(
     except Exception as exc:
         logger.exception("Falha no chunking do documento %s: %s", getattr(document, "pk", "?"), exc)
         document.status = Document.Status.ERRO
-        document.error_message = str(exc)
+        document.error_message = "Não foi possível dividir o texto em trechos."
         document.save(update_fields=["status", "error_message"])
         return []
 

@@ -103,15 +103,23 @@ def _configurar(top_k: int | None, score_threshold: float | None) -> _Config:
     )
 
 
+def searchable_chunks():
+    """Chunks que podem participar da busca (RN02, RN07 — issue #8).
+
+    Apenas trechos com vetor de documentos "indexado". Documentos pendentes,
+    em indexação, com erro ou excluídos ficam de fora.
+    """
+    return Chunk.objects.filter(
+        document__status=Document.Status.INDEXADO,
+        # Chunk nunca indexado não tem vetor e quebraria a comparação.
+        embedding__isnull=False,
+    )
+
+
 def _buscar(vetor, config: _Config) -> list[dict]:
     """Consulta o pgvector pela similaridade de cosseno e monta o resultado."""
     consulta = (
-        Chunk.objects.filter(
-            # RN02: documento pendente ou com erro não entra na recuperação.
-            document__status=Document.Status.INDEXADO,
-            # Chunk nunca indexado não tem vetor e quebraria a comparação.
-            embedding__isnull=False,
-        )
+        searchable_chunks()
         .annotate(distancia=CosineDistance(F("embedding"), vetor))
         # O índice HNSW (vector_cosine_ops) atende a ordenação por <=>.
         .order_by("distancia")
