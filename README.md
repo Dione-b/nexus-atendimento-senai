@@ -364,6 +364,6 @@ Ainda precisam ser definidos:
 - Infraestrutura de hospedagem.
 - Métricas e limites aceitáveis de qualidade, custo e latência.
 
-**Decisão registrada — Modelo de embeddings (issue #7):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), modelo padrão `text-embedding-3-small` com 1536 dimensões. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade.
+**Decisão registrada — Modelo de embeddings (issue #7):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`), modelo `nomic-embed-text` com **768 dimensões**, para rodar sem custo e sem chave de API (issue #9). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` de 1536 para 768. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor (ex.: OpenAI `text-embedding-3-small` com 1536) continua sendo uma mudança apenas de `.env` mais uma migration de dimensão.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.

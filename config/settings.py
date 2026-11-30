@@ -9,6 +9,7 @@ desenvolvimento local.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Carrega as variáveis de ambiente do arquivo .env (se existir).
@@ -126,19 +127,19 @@ DATABASES = {
 # ---------------------------------------------------------------------
 # Embeddings (API compatível com OpenAI — decisão da seção 15 do README)
 # ---------------------------------------------------------------------
-# Endpoint da API (qualquer provedor compatível: OpenAI, Azure, Groq,
-# LiteLLM, Ollama em modo compatível etc.).
-EMBEDDING_BASE_URL = env("EMBEDDING_BASE_URL", "https://api.openai.com/v1")
+# Endpoint da API (qualquer provedor compatível: Ollama local, OpenAI,
+# Azure, Groq, LiteLLM etc.).
+EMBEDDING_BASE_URL = env("EMBEDDING_BASE_URL", "http://127.0.0.1:11434/v1")
 
-# Chave da API. Obrigatória na maioria dos provedores.
+# Chave da API. Vazia no Ollama local (não exige autenticação).
 EMBEDDING_API_KEY = env("EMBEDDING_API_KEY", "")
 
 # Modelo de embeddings usado para indexar os chunks.
-EMBEDDING_MODEL = env("EMBEDDING_MODEL", "text-embedding-3-small")
+EMBEDDING_MODEL = env("EMBEDDING_MODEL", "nomic-embed-text")
 
 # Dimensão dos vetores gerados. Deve ser igual à dimensão do modelo acima
-# (ex.: text-embedding-3-small = 1536). Usada também no campo `Chunk.embedding`.
-EMBEDDING_DIMENSIONS = int(env("EMBEDDING_DIMENSIONS", "1536"))
+# (nomic-embed-text = 768). Usada também no campo `Chunk.embedding`.
+EMBEDDING_DIMENSIONS = int(env("EMBEDDING_DIMENSIONS", "768"))
 
 # Quantidade de textos enviados por requisição em lote.
 EMBEDDING_BATCH_SIZE = int(env("EMBEDDING_BATCH_SIZE", "100"))
@@ -151,6 +152,37 @@ EMBEDDING_MAX_RETRIES = int(env("EMBEDDING_MAX_RETRIES", "3"))
 
 # Espera inicial do backoff exponencial, em segundos (1, 2, 4, 8...).
 EMBEDDING_BACKOFF = float(env("EMBEDDING_BACKOFF", "1"))
+
+# ---------------------------------------------------------------------
+# Recuperação semântica (Sprint 03 - issue #9, US19)
+# ---------------------------------------------------------------------
+# Quantidade máxima de trechos devolvidos por busca.
+RAG_TOP_K = int(env("RAG_TOP_K", "5"))
+
+# Nota mínima de similaridade (0 a 1) para o trecho entrar no contexto.
+# Similaridade = 1 - distância de cosseno: 1 é igual em significado, 0 é
+# indiferente. Com 0, todo trecho recuperado é aceito.
+RAG_SCORE_THRESHOLD = float(env("RAG_SCORE_THRESHOLD", "0"))
+
+# Tempo máximo da busca no PostgreSQL, em milissegundos (RNF Desempenho).
+# Aplicado como statement_timeout: a query é cancelada se ultrapassar.
+RAG_TIMEOUT_MS = int(env("RAG_TIMEOUT_MS", "2000"))
+
+# Falha na subida do servidor, com mensagem clara, em vez de quebrar em
+# produção: o RNF de Portabilidade só vale com valores válidos.
+if RAG_TOP_K < 1:
+    raise ImproperlyConfigured(
+        f"RAG_TOP_K deve ser maior ou igual a 1 (valor lido: {RAG_TOP_K})."
+    )
+if not 0 <= RAG_SCORE_THRESHOLD <= 1:
+    raise ImproperlyConfigured(
+        "RAG_SCORE_THRESHOLD deve estar entre 0 e 1 "
+        f"(valor lido: {RAG_SCORE_THRESHOLD})."
+    )
+if RAG_TIMEOUT_MS < 1:
+    raise ImproperlyConfigured(
+        f"RAG_TIMEOUT_MS deve ser maior ou igual a 1 (valor lido: {RAG_TIMEOUT_MS})."
+    )
 
 # ---------------------------------------------------------------------
 # Validação de senha
