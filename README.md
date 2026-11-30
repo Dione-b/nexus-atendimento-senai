@@ -214,9 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **28%**
+# **36%**
 
-7 de 25 tarefas
+9 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -232,7 +232,7 @@ Configurar Django Admin
 
 **Sprint 02 — Base de conhecimento**
 
-2/4
+4/4
 
 Implementar upload de documentos
 
@@ -365,5 +365,7 @@ Ainda precisam ser definidos:
 - Métricas e limites aceitáveis de qualidade, custo e latência.
 
 **Decisão registrada — Modelo de embeddings (issue #7):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), modelo padrão `text-embedding-3-small` com 1536 dimensões. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade.
+
+**Decisão registrada — Indexação vetorial (issue #8):** a ingestão (`apps/rag/ingestion.py`) roda de forma síncrona logo após o upload e pela ação "Reindexar" do Django Admin; a troca do arquivo no admin remove os chunks antigos e reindexa (RN07). Transições de status do documento: `pendente → indexando → indexado | erro`. Só chunks de documentos `indexado` participam da busca (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07). Índice HNSW (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura sequencial) para ~3 ms.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.

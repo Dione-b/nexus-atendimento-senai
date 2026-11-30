@@ -11,10 +11,17 @@ def caminho_do_arquivo(_instancia, nome: str) -> str:
 
 
 class Document(models.Model):
-    """Documento da base de conhecimento cadastrado pelo administrador."""
+    """Documento da base de conhecimento cadastrado pelo administrador.
+
+    Transições de status (issue #8):
+        pendente → indexando → indexado | erro
+    A troca do arquivo volta o documento para "pendente" e remove seus
+    chunks. Só documentos "indexado" participam da busca (RN02, RN07).
+    """
 
     class Status(models.TextChoices):
         PENDENTE = "pendente", "Pendente"
+        INDEXANDO = "indexando", "Indexando"
         INDEXADO = "indexado", "Indexado"
         ERRO = "erro", "Erro na indexação"
 
