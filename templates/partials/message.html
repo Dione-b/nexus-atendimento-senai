@@ -1,0 +1,37 @@
+<article class="chat-mensagem chat-mensagem--{{ mensagem.role }}"
+         data-mensagem-id="{{ mensagem.pk }}">
+    <p class="chat-mensagem__conteudo">{{ mensagem.content|linebreaksbr }}</p>
+
+    {% if mensagem.role == "assistant" %}
+        {# US16 — fontes recuperadas pelo pipeline (RN09), em trechos expansíveis. #}
+        {% with fontes=mensagem.retrievals.all %}
+            {% if fontes %}
+                <details class="fontes">
+                    <summary class="fontes__resumo">
+                        Fontes da resposta ({{ fontes|length }})
+                    </summary>
+                    <ol class="fontes__lista">
+                        {% for recuperacao in fontes %}
+                            <li class="fonte">
+                                <span class="fonte__documento">
+                                    {{ recuperacao.chunk.document.title }}
+                                </span>
+                                <span class="fonte__similaridade">
+                                    similaridade {{ recuperacao.similarity|floatformat:3 }}
+                                </span>
+                                <p class="fonte__trecho">{{ recuperacao.chunk.content }}</p>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </details>
+            {% endif %}
+        {% endwith %}
+
+        {# US05 — só o dono da conversa vê o formulário (RN05 no servidor). #}
+        {% if request.user.is_authenticated and mensagem.conversation.user_id == request.user.id %}
+            {% load feedback_tags %}
+            {% feedback_form mensagem as form %}
+            {% include "partials/feedback_form.html" %}
+        {% endif %}
+    {% endif %}
+</article>
