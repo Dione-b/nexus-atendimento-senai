@@ -177,6 +177,11 @@ RAG_TIMEOUT_MS = int(env("RAG_TIMEOUT_MS", "2000"))
 # Vazio = usar o padrão embutido no código (pipeline.INSUFFICIENT_MESSAGE).
 RAG_INSUFFICIENT_MESSAGE = env("RAG_INSUFFICIENT_MESSAGE", "")
 
+# Limite de tokens do contexto recuperado enviado ao LLM (issue #10).
+# Estimativa local: 1 token ≈ 3 caracteres (conservador para português).
+# Se os trechos não couberem, os de menor similaridade são descartados.
+RAG_CONTEXT_MAX_TOKENS = int(env("RAG_CONTEXT_MAX_TOKENS", "1500"))
+
 # Falha na subida do servidor, com mensagem clara, em vez de quebrar em
 # produção: o RNF de Portabilidade só vale com valores válidos.
 if RAG_TOP_K < 1:
@@ -191,6 +196,11 @@ if not 0 <= RAG_SCORE_THRESHOLD <= 1:
 if RAG_TIMEOUT_MS < 1:
     raise ImproperlyConfigured(
         f"RAG_TIMEOUT_MS deve ser maior ou igual a 1 (valor lido: {RAG_TIMEOUT_MS})."
+    )
+if RAG_CONTEXT_MAX_TOKENS < 1:
+    raise ImproperlyConfigured(
+        "RAG_CONTEXT_MAX_TOKENS deve ser maior ou igual a 1 "
+        f"(valor lido: {RAG_CONTEXT_MAX_TOKENS})."
     )
 
 # ---------------------------------------------------------------------
