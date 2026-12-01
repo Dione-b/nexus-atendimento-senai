@@ -23,6 +23,7 @@ from apps.rag.generator import GenerationResult
 from apps.rag.models import Retrieval
 from apps.rag.retriever import RetrievalError
 
+
 # Vetores de teste (mesma dimensão do modelo real) para o pgvector.
 def _vetor(posicao=0):
     """Vetor unitário: mesma posição do buscador = similaridade 1; outra = 0."""

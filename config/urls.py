@@ -10,8 +10,11 @@ from django.conf.urls.static import static
 from django.urls import include, path
 
 from apps.accounts.admin_site import nexus_admin_site
+from apps.monitoring.views import health
 
 urlpatterns = [
+    # Health check do container e do monitoramento (issue #29).
+    path("health/", health, name="health"),
     # Django Admin (Sprint 01 — issue #4): também serve de login para o
     # administrador acessar a base de conhecimento.
     path("admin/", nexus_admin_site.urls),

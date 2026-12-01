@@ -1,0 +1,9 @@
+{% extends "admin/index.html" %}
+{% comment %}
+  Index do admin com atalho para o painel de métricas (issue #29).
+{% endcomment %}
+
+{% block content %}
+<p><a href="{% url 'admin:metrics_dashboard' %}">Painel de métricas de qualidade, custo e latência</a></p>
+{{ block.super }}
+{% endblock %}

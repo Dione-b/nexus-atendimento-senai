@@ -7,8 +7,8 @@ Cobre os critérios de aceitação:
 - aplicação via HTMX sem recarregar a página.
 """
 
-from django.test import RequestFactory, TestCase
 from django.template.loader import render_to_string
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import User

@@ -1,9 +1,10 @@
-# Banco de dados do Nexus Atendimento.
+# Nexus Atendimento — banco e aplicação (issue #29).
 # Um único PostgreSQL guarda os dados transacionais e os vetoriais (pgvector),
 # conforme as seções 2, 3 e 8 do README.
 #
-# Uso: docker compose up -d
-# As credenciais vêm do arquivo .env (veja o .env.example).
+# Só o banco (desenvolvimento local):  docker compose up -d db
+# Banco + aplicação (gunicorn):         docker compose up -d --build
+# As credenciais e chaves vêm do arquivo .env (veja o .env.example).
 
 services:
   db:
@@ -25,5 +26,37 @@ services:
       timeout: 5s
       retries: 10
 
+  web:
+    build: .
+    image: nexus-atendimento:local
+    container_name: nexus-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Dentro da rede do compose o banco responde pelo nome do serviço.
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Aplica as migrations antes de subir o servidor.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000
+             --workers $${GUNICORN_WORKERS:-2} --timeout $${GUNICORN_TIMEOUT:-120}
+             --access-logfile -"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - nexus_documents:/app/documents
+    healthcheck:
+      # Requer "localhost" em DJANGO_ALLOWED_HOSTS.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   nexus_db_data:
+  nexus_documents:

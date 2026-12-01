@@ -10,7 +10,8 @@ Este módulo é o ponto único de entrada de uma pergunta até a resposta:
    resposta (generator) — o system prompt exige a citação [Fonte N] em
    perguntas factuais (RN03);
 4. audita a interação completa: mensagens da conversa e cada trecho
-   enviado ao LLM com a similaridade (RN09).
+   enviado ao LLM com a similaridade (RN09);
+5. registra latência, tokens e custo estimado da resposta (issue #29).
 
 As views Web (issue #15) e o bot do Telegram (issue #19) chamam esta mesma
 função — nenhum canal possui pipeline próprio (RN06).
@@ -20,11 +21,15 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.db import transaction
 
 from apps.conversations.models import Conversation, Message
+from apps.monitoring.metrics import estimate_cost
+from apps.monitoring.models import ResponseMetric
 from apps.rag.models import Retrieval
 
 from . import generator, guardrails, retriever
@@ -73,6 +78,9 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
     determina apenas onde as mensagens são auditadas — o processamento é o
     mesmo para todos os canais (RN06).
     """
+    inicio = time.monotonic()
+    Outcome = ResponseMetric.Outcome
+
     # Histórico anterior à pergunta atual: o LLM recebe as últimas mensagens
     # para manter o contexto da conversa (o generator limita a quantidade).
     history = [
@@ -100,20 +108,33 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         guardrails.record(
             veredito.kind, veredito.detail, question, conversation=conversation
         )
-        return _reply(conversation, veredito.message, [], blocked=True)
+        return _reply(
+            conversation, veredito.message, [],
+            blocked=True, outcome=Outcome.BLOCKED, started=inicio,
+        )
 
+    inicio_busca = time.monotonic()
     try:
         chunks = retriever.retrieve(question)
     except RetrievalError:
         # Busca indisponível (embeddings/banco): mensagem amigável,
         # sem expor dados internos (seção 13 do README).
         logger.exception("recuperacao_falhou pergunta=%r", question)
-        return _reply(conversation, generator.FALLBACK_MESSAGE, [], fallback=True)
+        return _reply(
+            conversation, generator.FALLBACK_MESSAGE, [],
+            fallback=True, outcome=Outcome.RETRIEVAL_ERROR, started=inicio,
+            retrieval_ms=_elapsed_ms(inicio_busca),
+        )
+    retrieval_ms = _elapsed_ms(inicio_busca)
 
     if not chunks:
         # Nenhum trecho acima do limiar (US17, RN04): aviso explícito,
         # sem chamar o LLM — o sistema admite que não sabe a resposta.
-        return _reply(conversation, _insufficient_message(), [], insufficient=True)
+        return _reply(
+            conversation, _insufficient_message(), [],
+            insufficient=True, outcome=Outcome.INSUFFICIENT, started=inicio,
+            retrieval_ms=retrieval_ms,
+        )
 
     # Só os trechos que cabem no limite seguem adiante: são eles que o LLM
     # recebe, que viram fontes [Fonte N] e que ficam auditados (RN09).
@@ -135,7 +156,14 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
             conversation=conversation,
         )
 
-    return _reply(conversation, texto, chunks, fallback=result.fallback)
+    return _reply(
+        conversation, texto, chunks,
+        fallback=result.fallback,
+        outcome=Outcome.FALLBACK if result.fallback else Outcome.OK,
+        started=inicio,
+        retrieval_ms=retrieval_ms,
+        generation=result,
+    )
 
 
 def estimate_tokens(text: str) -> int:
@@ -191,8 +219,12 @@ def _reply(
     insufficient: bool = False,
     fallback: bool = False,
     blocked: bool = False,
+    outcome: str,
+    started: float,
+    retrieval_ms: int | None = None,
+    generation: generator.GenerationResult | None = None,
 ) -> PipelineResult:
-    """Registra a resposta e as fontes recuperadas (RN09) e monta o resultado."""
+    """Registra a resposta, as fontes (RN09) e as métricas, e monta o resultado."""
     resposta = Message.objects.create(
         conversation=conversation,
         role=Message.Role.ASSISTANT,
@@ -211,6 +243,8 @@ def _reply(
         ]
     )
 
+    _record_metric(conversation, resposta, outcome, started, retrieval_ms, generation)
+
     sources = [
         Source(
             document=chunk["source"],
@@ -227,6 +261,37 @@ def _reply(
         fallback=fallback,
         blocked=blocked,
     )
+
+
+def _elapsed_ms(started: float) -> int:
+    """Milissegundos decorridos desde `started` (time.monotonic)."""
+    return int((time.monotonic() - started) * 1000)
+
+
+def _record_metric(conversation, message, outcome, started, retrieval_ms, generation):
+    """Grava latência, tokens e custo da resposta (issue #29).
+
+    Uma falha aqui nunca impede o cliente de receber a resposta: o erro
+    fica no log e o atendimento segue.
+    """
+    input_tokens = generation.input_tokens if generation else None
+    output_tokens = generation.output_tokens if generation else None
+    try:
+        # Savepoint: um erro de banco aqui não invalida a transação externa.
+        with transaction.atomic():
+            ResponseMetric.objects.create(
+                message=message,
+                conversation=conversation,
+                outcome=outcome,
+                retrieval_ms=retrieval_ms,
+                llm_ms=generation.latency_ms if generation else None,
+                total_ms=_elapsed_ms(started),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cost_usd=estimate_cost(input_tokens, output_tokens),
+            )
+    except Exception:
+        logger.exception("metrica_nao_registrada resultado=%s", outcome)
 
 
 def _insufficient_message() -> str:

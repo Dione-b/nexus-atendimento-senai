@@ -1,0 +1,9 @@
+# Configuração do lint do projeto (issue #29). Uso: ruff check .
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["migrations", ".venv"]
+
+[tool.ruff.lint]
+# E/F: erros de estilo e bugs comuns (pycodestyle + pyflakes); I: ordem dos imports.
+select = ["E", "F", "I"]

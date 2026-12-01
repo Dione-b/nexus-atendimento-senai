@@ -1,0 +1,26 @@
+# Nunca levar segredos nem artefatos locais para a imagem (issue #29).
+.env
+.env.*
+!.env.example
+*.env.local
+
+.git
+.github
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+
+# Arquivos enviados ficam em volume, não na imagem.
+documents/*
+!documents/.gitkeep
+staticfiles
+
+.vscode
+.idea
+*.log
