@@ -35,7 +35,7 @@ O `README.md` é a fonte única de verdade do projeto **Nexus Atendimento** (Sto
 - **Simplicidade:** sempre busque o código mais simples possível e de fácil leitura humana. Prefira soluções diretas a abstrações desnecessárias.
 - **Segurança e boas práticas:** implemente sempre boas práticas de segurança e desenvolvimento (validação de entrada, tratamento seguro de erros, não confiar em dados externos, seguir as convenções do projeto).
 - **Dúvidas:** em caso de dúvida, sempre pergunte ao usuário antes de assumir uma direção.
-- **Commit:** ao final de cada implementação, apresente uma mensagem de commit (padrão convencional, em português) para o usuário.
+- **Commit:** antes de commitar, fazer um fetch da `master` e já mergear com a branch atual para evitar conflito. Ao final de cada implementação, apresente uma mensagem de commit (padrão convencional, em português) para o usuário.
 - **Branch por issue:** ao final de cada implementação, pergunte ao usuário se deseja criar uma branch com o nome da issue e commitar as alterações nela. Só crie a branch e faça o commit após a confirmação do usuário.
 - **Gitflow:** sempre buscar seguir os conceitos de gitflow — `main` para produção, `develop` para integração, `feature/*` para novas funcionalidades, `release/*` para preparação de versão e `hotfix/*` para correções urgentes. Não commitar diretamente em `main` ou `develop`.
 - **Paralelismo:** sempre utilize paralelismo (chamadas de ferramentas, tarefas ou subagentes concorrentes) sempre que possível para acelerar o trabalho.
