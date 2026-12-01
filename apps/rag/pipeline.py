@@ -27,7 +27,7 @@ from django.conf import settings
 from apps.conversations.models import Conversation, Message
 from apps.rag.models import Retrieval
 
-from . import generator, retriever
+from . import generator, guardrails, retriever
 from .retriever import RetrievalError
 
 logger = logging.getLogger("apps.rag.pipeline")
@@ -63,6 +63,7 @@ class PipelineResult:
     sources: list[Source]
     insufficient: bool  # True = aviso de conhecimento insuficiente (RN04)
     fallback: bool  # True = falha do LLM tratada sem dados internos (seção 13)
+    blocked: bool = False  # True = guardrail bloqueou a pergunta (issue #21)
 
 
 def answer_question(question: str, conversation: Conversation) -> PipelineResult:
@@ -86,6 +87,21 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         content=question,
     )
 
+    # Guardrails de entrada (issue #21): prompt injection e escopo da empresa
+    # são verificados antes da busca e antes do LLM (US18, RN10).
+    veredito = guardrails.check_input(question)
+    if veredito.blocked:
+        logger.warning(
+            "entrada_bloqueada kind=%s detalhe=%s pergunta=%r",
+            veredito.kind,
+            veredito.detail,
+            question,
+        )
+        guardrails.record(
+            veredito.kind, veredito.detail, question, conversation=conversation
+        )
+        return _reply(conversation, veredito.message, [], blocked=True)
+
     try:
         chunks = retriever.retrieve(question)
     except RetrievalError:
@@ -107,7 +123,19 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         for chunk in chunks
     ]
     result = generator.generate_answer(question, context, history)
-    return _reply(conversation, result.text, chunks, fallback=result.fallback)
+
+    # Filtro de saída (RN08): nenhuma informação sensível chega ao cliente.
+    texto, sensiveis = guardrails.sanitize_output(result.text)
+    if sensiveis:
+        logger.warning("saida_sensivel removidos=%s", ",".join(sensiveis))
+        guardrails.record(
+            guardrails.KIND_SENSITIVE_OUTPUT,
+            ", ".join(sensiveis),
+            question,
+            conversation=conversation,
+        )
+
+    return _reply(conversation, texto, chunks, fallback=result.fallback)
 
 
 def estimate_tokens(text: str) -> int:
@@ -162,6 +190,7 @@ def _reply(
     *,
     insufficient: bool = False,
     fallback: bool = False,
+    blocked: bool = False,
 ) -> PipelineResult:
     """Registra a resposta e as fontes recuperadas (RN09) e monta o resultado."""
     resposta = Message.objects.create(
@@ -196,6 +225,7 @@ def _reply(
         sources=sources,
         insufficient=insufficient,
         fallback=fallback,
+        blocked=blocked,
     )
 
 
