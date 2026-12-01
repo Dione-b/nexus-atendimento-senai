@@ -356,10 +356,12 @@ Decisões registradas:
 
 - **Provedor e modelo de LLM:** Anthropic (família Claude), consumido pela API oficial da Anthropic (`anthropic`). O modelo é configurável por `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`), a chave por `ANTHROPIC_API_KEY`, e o system prompt e a mensagem de fallback por `LLM_SYSTEM_PROMPT` e `LLM_FALLBACK_MESSAGE` (ver `.env.example`). Detalhes na issue #28 e implementação em `apps/rag/generator.py` (issue #11).
 
+- **Estratégia de chunking e recuperação (issues #6, #9 e #28):** divisão em blocos de **500 caracteres** com **50 de sobreposição** (`CHUNK_SIZE`, `CHUNK_OVERLAP`), preservando parágrafos e títulos para manter o contexto (`apps/rag/chunking.py`). Recuperação por similaridade de cosseno com **top-5** trechos (`RAG_TOP_K`), limiar de similaridade `RAG_SCORE_THRESHOLD` (padrão `0`, ajustável por ambiente) e timeout de 2000 ms (`RAG_TIMEOUT_MS`) no índice HNSW (`apps/rag/retriever.py`). Valores no `.env.example`.
+
+- **Segmento comercial da empresa fictícia (issue #28):** **e-commerce de eletrônicos e informática** (computadores, celulares e acessórios). As políticas da base de conhecimento — devolução em 30 dias, garantia e garantia estendida, frete e prazo de entrega, parcelamento — alimentam as respostas do RAG e delimitam o escopo dos guardrails da issue #21 (RN03, RN08).
+
 Ainda precisam ser definidos:
 
-- Estratégia de chunking e recuperação.
-- Segmento comercial da empresa fictícia.
 - Autenticação dos clientes e identificação entre canais.
 - Infraestrutura de hospedagem.
 - Métricas e limites aceitáveis de qualidade, custo e latência.
