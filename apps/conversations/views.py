@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.permissions import administrador_required
 from apps.feedback.models import Feedback
 from apps.rag.models import Retrieval
+from apps.rag.pipeline import answer_question
 
 from .models import Conversation, Message
 
@@ -53,13 +54,15 @@ def conversation_detail(request, pk):
 @login_required
 @require_POST
 def message_send(request, pk):
-    """Persiste uma mensagem do usuário na conversa (RN05, RN09)."""
+    """Processa a pergunta pelo pipeline RAG e devolve as mensagens.
+
+    O pipeline grava a pergunta do cliente (RN09) e a resposta com as
+    fontes auditadas — mesma função usada pelo canal Telegram (RN06).
+    """
     conversa = get_object_or_404(Conversation, pk=pk, user=request.user)
     content = (request.POST.get("content") or "").strip()
     if content:
-        Message.objects.create(
-            conversation=conversa, role=Message.Role.USER, content=content
-        )
+        answer_question(content, conversa)
 
     if request.headers.get("HX-Request"):
         mensagens = conversa.messages.all()

@@ -12,6 +12,7 @@
         </div>
         <nav class="painel-atalhos" aria-label="Atalhos administrativos">
             <a href="{% url 'conversations_admin:admin_list' %}" class="botao-secundario">Atendimentos</a>
+            <a href="{% url 'monitoring:failures' %}" class="botao-secundario">Falhas</a>
             <a href="{% url 'knowledge:document_list' %}" class="botao-secundario">Base de conhecimento</a>
             <a href="{% url 'accounts:user_list' %}" class="botao-secundario">Usuários e papéis</a>
             <a href="{% url 'admin:index' %}" class="botao-secundario">Django Admin</a>
@@ -53,6 +54,26 @@
                     Nenhuma avaliação registrada
                 {% endif %}
             </small>
+        </article>
+
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Avaliações por nota</span>
+            {% for nota, total in metricas.feedback_por_nota.items %}
+                <small class="metrica-card__detalhe">{{ nota }} ★ — {{ total }}</small>
+            {% endfor %}
+            <small class="metrica-card__detalhe">
+                {{ metricas.total_feedbacks }} avaliaç{{ metricas.total_feedbacks|pluralize:"ão,ões" }} no total
+            </small>
+        </article>
+
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Desempenho por canal</span>
+            {% for valor, canal in metricas.metricas_canal.items %}
+                <strong class="metrica-card__valor">
+                    {{ canal.rotulo }}: {{ canal.respostas }} resp · {{ canal.latencia_media }} ms
+                </strong>
+                <small class="metrica-card__detalhe">Falhas tratadas: {{ canal.falhas }}</small>
+            {% endfor %}
         </article>
 
         <article class="metrica-card">

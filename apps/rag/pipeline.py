@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from dataclasses import dataclass
 
 from django.conf import settings
 
 from apps.conversations.models import Conversation, Message
+from apps.monitoring.models import ProcessingEvent, ResponseMetric
 from apps.rag.models import Retrieval
 
 from . import generator, guardrails, retriever
@@ -71,8 +73,33 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
 
     `conversation` já existe (criada pela view Web ou pelo Telegram) e
     determina apenas onde as mensagens são auditadas — o processamento é o
-    mesmo para todos os canais (RN06).
+    mesmo para todos os canais (RN06). Cada passagem também persiste
+    latência e resultado em ``ResponseMetric`` (issue #23 — métricas por
+    canal e observabilidade).
     """
+    started = time.monotonic()
+    result = _process_question(question, conversation)
+    ResponseMetric.objects.create(
+        channel=conversation.channel,
+        outcome=_metric_outcome(result),
+        latency_ms=int((time.monotonic() - started) * 1000),
+    )
+    return result
+
+
+def _metric_outcome(result: PipelineResult) -> str:
+    """Classifica o resultado do pipeline para a métrica (issue #23)."""
+    if result.blocked:
+        return ResponseMetric.Outcome.BLOCKED
+    if result.insufficient:
+        return ResponseMetric.Outcome.INSUFFICIENT
+    if result.fallback:
+        return ResponseMetric.Outcome.FALLBACK
+    return ResponseMetric.Outcome.OK
+
+
+def _process_question(question: str, conversation: Conversation) -> PipelineResult:
+    """Núcleo do pipeline: guardrails, busca, contexto e geração (RN09)."""
     # Histórico anterior à pergunta atual: o LLM recebe as últimas mensagens
     # para manter o contexto da conversa (o generator limita a quantidade).
     history = [
@@ -104,10 +131,16 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
 
     try:
         chunks = retriever.retrieve(question)
-    except RetrievalError:
-        # Busca indisponível (embeddings/banco): mensagem amigável,
-        # sem expor dados internos (seção 13 do README).
+    except RetrievalError as exc:
+        # Busca indisponível (embeddings/banco): mensagem amigável, sem
+        # expor dados internos (seção 13 do README). A falha fica
+        # registrada para o painel de falhas (US22).
         logger.exception("recuperacao_falhou pergunta=%r", question)
+        ProcessingEvent.objects.create(
+            kind=ProcessingEvent.Kind.EMBEDDING_ERROR,
+            detail=str(exc)[:2000],
+            conversation=conversation,
+        )
         return _reply(conversation, generator.FALLBACK_MESSAGE, [], fallback=True)
 
     if not chunks:
@@ -123,6 +156,16 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         for chunk in chunks
     ]
     result = generator.generate_answer(question, context, history)
+    if result.fallback:
+        # LLM indisponível: registro para o painel de falhas (US22).
+        ProcessingEvent.objects.create(
+            kind=ProcessingEvent.Kind.LLM_ERROR,
+            detail=(
+                f"modelo={result.model} tentativas={result.attempts} "
+                f"latencia_ms={result.latency_ms}"
+            ),
+            conversation=conversation,
+        )
 
     # Filtro de saída (RN08): nenhuma informação sensível chega ao cliente.
     texto, sensiveis = guardrails.sanitize_output(result.text)
