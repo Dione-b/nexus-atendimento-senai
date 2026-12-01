@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Atendimentos — Painel administrativo{% endblock %}
+
+{% block content %}
+    <div class="painel-topo">
+        <div>
+            <h1>Atendimentos realizados</h1>
+            <p class="ajuda">
+                Consulte o histórico de conversas dos clientes nos canais Web e Telegram (US21).
+            </p>
+        </div>
+        <a href="{% url 'monitoring:dashboard' %}" class="botao-secundario">Voltar ao painel</a>
+    </div>
+
+    <form method="get"
+          action="{% url 'conversations_admin:admin_list' %}"
+          class="filtros card"
+          hx-get="{% url 'conversations_admin:admin_list' %}"
+          hx-target="#lista-atendimentos"
+          hx-swap="innerHTML"
+          hx-push-url="true">
+        <div class="campo">
+            <label for="busca-atendimentos">Buscar cliente ou conteúdo</label>
+            <input id="busca-atendimentos"
+                   type="search"
+                   name="q"
+                   value="{{ busca }}"
+                   placeholder="Nome, e-mail ou trecho da mensagem">
+        </div>
+
+        <div class="campo">
+            <label for="filtro-canal">Canal</label>
+            <select id="filtro-canal" name="canal">
+                <option value="">Todos os canais</option>
+                {% for valor, rotulo in canais %}
+                    <option value="{{ valor }}" {% if canal_selecionado == valor %}selected{% endif %}>
+                        {{ rotulo }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="submit" class="botao">Filtrar</button>
+    </form>
+
+    <section id="lista-atendimentos" aria-label="Lista de atendimentos">
+        {% include "dashboard/partials/conversation_list_items.html" %}
+    </section>
+{% endblock %}
