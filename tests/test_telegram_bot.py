@@ -166,11 +166,12 @@ class TelegramStartHandlerTestCase(SimpleTestCase):
         )
 
     @patch("apps.telegram.handlers.client.send_message")
-    def test_handle_update_ignora_mensagem_comum_e_update_invalido(self, mock_send):
+    def test_handle_update_ignora_update_invalido_ou_texto_vazio(self, mock_send):
         self.assertFalse(handlers.handle_update({"update_id": 1}))
+        self.assertFalse(handlers.handle_update("invalido"))
         self.assertFalse(
             handlers.handle_update(
-                {"update_id": 2, "message": {"chat": {"id": 10}, "text": "Qual o prazo?"}}
+                {"update_id": 2, "message": {"chat": {"id": 10}, "text": "   "}}
             )
         )
         mock_send.assert_not_called()

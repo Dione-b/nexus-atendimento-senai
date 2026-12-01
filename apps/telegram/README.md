@@ -27,6 +27,8 @@ Guia passo a passo para criar, configurar e validar o bot do Telegram (Sprint 05
    - `TELEGRAM_TIMEOUT` — tempo limite das requisições HTTP em segundos (padrão: `10`).
    - `TELEGRAM_POLLING_TIMEOUT` — tempo limite do long polling em segundos (padrão: `30`).
    - `TELEGRAM_WELCOME_MESSAGE` — mensagem personalizada para `/start` (deixe vazio para usar o padrão embutido em `apps/telegram/handlers.py`).
+   - `TELEGRAM_SESSION_TIMEOUT_MINUTES` — tempo limite de inatividade em minutos para encerrar automaticamente a sessão do chat (padrão: `30`).
+   - `TELEGRAM_HISTORY_MAX_MESSAGES` — quantidade máxima de mensagens recentes exibidas no comando `/historico` (padrão: `10`).
 
 ## 3. Validar a conexão do bot
 
@@ -51,5 +53,7 @@ Se o token estiver válido, o comando exibirá o nome e o `@username` do bot con
 ## 5. Estrutura do módulo `apps/telegram`
 
 - `client.py` — cliente HTTP enxuto para a Telegram Bot API (`getMe`, `getUpdates`, `sendMessage`), sanitizando o token de logs e erros.
-- `handlers.py` — tratamento de updates recebidos (comando `/start` e mensagem de boas-vindas).
+- `models.py` — modelo `TelegramSession`, que vincula cada `chat_id` à `Conversation` ativa, controla inatividade e garante isolamento por usuário (RN05).
+- `sessions.py` — gerenciamento de sessões ativas, criação de usuário local do Telegram, encerramento por inatividade e recuperação do histórico recente.
+- `handlers.py` — tratamento de comandos (`/start`, `/novo`, `/historico`) e encaminhamento das perguntas ao pipeline RAG compartilhado (RN06).
 - `management/commands/run_telegram_bot.py` — comando Django para validar (`--check`), executar um lote (`--once`) ou rodar o polling contínuo.

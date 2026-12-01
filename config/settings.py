@@ -268,6 +268,10 @@ TELEGRAM_TIMEOUT = int(env("TELEGRAM_TIMEOUT", "10"))
 TELEGRAM_POLLING_TIMEOUT = int(env("TELEGRAM_POLLING_TIMEOUT", "30"))
 # Mensagem de boas-vindas enviada no comando /start (vazio = padrão do código).
 TELEGRAM_WELCOME_MESSAGE = env("TELEGRAM_WELCOME_MESSAGE", "")
+# Tempo limite de inatividade (em minutos) para encerrar a sessão do Telegram (issue #19).
+TELEGRAM_SESSION_TIMEOUT_MINUTES = int(env("TELEGRAM_SESSION_TIMEOUT_MINUTES", "30"))
+# Quantidade máxima de mensagens recentes exibidas pelo comando /historico (issue #19).
+TELEGRAM_HISTORY_MAX_MESSAGES = int(env("TELEGRAM_HISTORY_MAX_MESSAGES", "10"))
 
 if TELEGRAM_TIMEOUT < 1:
     raise ImproperlyConfigured(
@@ -277,6 +281,16 @@ if TELEGRAM_POLLING_TIMEOUT < 1:
     raise ImproperlyConfigured(
         "TELEGRAM_POLLING_TIMEOUT deve ser maior ou igual a 1 "
         f"(valor lido: {TELEGRAM_POLLING_TIMEOUT})."
+    )
+if TELEGRAM_SESSION_TIMEOUT_MINUTES < 1:
+    raise ImproperlyConfigured(
+        "TELEGRAM_SESSION_TIMEOUT_MINUTES deve ser maior ou igual a 1 "
+        f"(valor lido: {TELEGRAM_SESSION_TIMEOUT_MINUTES})."
+    )
+if TELEGRAM_HISTORY_MAX_MESSAGES < 1:
+    raise ImproperlyConfigured(
+        "TELEGRAM_HISTORY_MAX_MESSAGES deve ser maior ou igual a 1 "
+        f"(valor lido: {TELEGRAM_HISTORY_MAX_MESSAGES})."
     )
 
 # ---------------------------------------------------------------------
