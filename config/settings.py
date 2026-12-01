@@ -258,6 +258,28 @@ MEDIA_ROOT = BASE_DIR / "documents"
 KNOWLEDGE_MAX_UPLOAD_MB = int(env("KNOWLEDGE_MAX_UPLOAD_MB", "10"))
 
 # ---------------------------------------------------------------------
+# Telegram Bot API (Sprint 05, issue #17 — US06, RNF Portabilidade/Privacidade)
+# ---------------------------------------------------------------------
+# Token gerado pelo @BotFather. Deve ser definido apenas no .env local
+# (nunca versionado no repositório).
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_API_BASE_URL = env("TELEGRAM_API_BASE_URL", "https://api.telegram.org").rstrip("/")
+TELEGRAM_TIMEOUT = int(env("TELEGRAM_TIMEOUT", "10"))
+TELEGRAM_POLLING_TIMEOUT = int(env("TELEGRAM_POLLING_TIMEOUT", "30"))
+# Mensagem de boas-vindas enviada no comando /start (vazio = padrão do código).
+TELEGRAM_WELCOME_MESSAGE = env("TELEGRAM_WELCOME_MESSAGE", "")
+
+if TELEGRAM_TIMEOUT < 1:
+    raise ImproperlyConfigured(
+        f"TELEGRAM_TIMEOUT deve ser maior ou igual a 1 (valor lido: {TELEGRAM_TIMEOUT})."
+    )
+if TELEGRAM_POLLING_TIMEOUT < 1:
+    raise ImproperlyConfigured(
+        "TELEGRAM_POLLING_TIMEOUT deve ser maior ou igual a 1 "
+        f"(valor lido: {TELEGRAM_POLLING_TIMEOUT})."
+    )
+
+# ---------------------------------------------------------------------
 # Chave primária padrão
 # ---------------------------------------------------------------------
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -294,6 +316,13 @@ LOGGING = {
         "django": {
             "handlers": ["console"],
             "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        # Evita que URLs com segredos (ex.: /bot<token>/ na Telegram Bot API)
+        # apareçam em logs DEBUG do urllib3 (RN08 / RNF Privacidade).
+        "urllib3": {
+            "handlers": ["console"],
+            "level": "WARNING",
             "propagate": False,
         },
     },
