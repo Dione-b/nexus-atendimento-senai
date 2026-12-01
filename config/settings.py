@@ -182,6 +182,15 @@ RAG_INSUFFICIENT_MESSAGE = env("RAG_INSUFFICIENT_MESSAGE", "")
 # Se os trechos não couberem, os de menor similaridade são descartados.
 RAG_CONTEXT_MAX_TOKENS = int(env("RAG_CONTEXT_MAX_TOKENS", "1500"))
 
+# --- Guardrails de seguranca (Sprint 06, issue #21 - US18, RN08, RN10) ---
+# Mensagem quando a tentativa e bloqueada (vazio = padrao do codigo).
+GUARDRAIL_BLOCK_MESSAGE = env("GUARDRAIL_BLOCK_MESSAGE", "")
+# Mensagem quando a pergunta esta fora do escopo da empresa (US18).
+GUARDRAIL_OUT_OF_SCOPE_MESSAGE = env("GUARDRAIL_OUT_OF_SCOPE_MESSAGE", "")
+# Termos extras (separados por virgula) que ampliam as listas de escopo.
+GUARDRAIL_EXTRA_IN_SCOPE_TERMS = env("GUARDRAIL_EXTRA_IN_SCOPE_TERMS", "")
+GUARDRAIL_EXTRA_OUT_OF_SCOPE_TERMS = env("GUARDRAIL_EXTRA_OUT_OF_SCOPE_TERMS", "")
+
 # Falha na subida do servidor, com mensagem clara, em vez de quebrar em
 # produção: o RNF de Portabilidade só vale com valores válidos.
 if RAG_TOP_K < 1:
