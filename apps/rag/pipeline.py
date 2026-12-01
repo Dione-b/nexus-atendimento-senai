@@ -5,10 +5,12 @@ Este módulo é o ponto único de entrada de uma pergunta até a resposta:
 1. recupera os trechos mais parecidos com a pergunta (retriever);
 2. se nenhum trecho ultrapassar o limiar, responde explicitamente a falta
    de conhecimento (US17, RN04), sem chamar o LLM;
-3. caso contrário, monta o contexto com as fontes e gera a resposta (generator)
-   — o system prompt exige a citação [Fonte N] em perguntas factuais (RN03);
+3. caso contrário, seleciona os trechos que cabem no limite de tokens do
+   contexto, priorizando os de maior similaridade (issue #10), e gera a
+   resposta (generator) — o system prompt exige a citação [Fonte N] em
+   perguntas factuais (RN03);
 4. audita a interação completa: mensagens da conversa e cada trecho
-   recuperado com a similaridade (RN09).
+   enviado ao LLM com a similaridade (RN09).
 
 As views Web (issue #15) e o bot do Telegram (issue #19) chamam esta mesma
 função — nenhum canal possui pipeline próprio (RN06).
@@ -17,6 +19,7 @@ função — nenhum canal possui pipeline próprio (RN06).
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -35,6 +38,11 @@ INSUFFICIENT_MESSAGE = (
     "Não encontrei essa informação na base de conhecimento da empresa. "
     "Posso encaminhar você a um atendente humano ou você pode perguntar de outra forma."
 )
+
+# Estimativa local de tokens (decisão registrada no README, seção 15):
+# 1 token ≈ 3 caracteres, conservador para português — sem dependência nem
+# chamada de rede extra. O limite vem de RAG_CONTEXT_MAX_TOKENS.
+CHARS_PER_TOKEN = 3
 
 
 @dataclass(frozen=True)
@@ -91,12 +99,60 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         # sem chamar o LLM — o sistema admite que não sabe a resposta.
         return _reply(conversation, _insufficient_message(), [], insufficient=True)
 
+    # Só os trechos que cabem no limite seguem adiante: são eles que o LLM
+    # recebe, que viram fontes [Fonte N] e que ficam auditados (RN09).
+    chunks = build_context(chunks)
     context = [
         {"content": chunk["content"], "source": chunk["source"]}
         for chunk in chunks
     ]
     result = generator.generate_answer(question, context, history)
     return _reply(conversation, result.text, chunks, fallback=result.fallback)
+
+
+def estimate_tokens(text: str) -> int:
+    """Estimativa conservadora de tokens de um texto."""
+    return math.ceil(len(text or "") / CHARS_PER_TOKEN)
+
+
+def build_context(chunks: list[dict]) -> list[dict]:
+    """Seleciona os trechos que cabem em RAG_CONTEXT_MAX_TOKENS (issue #10).
+
+    Os trechos entram inteiros, do mais para o menos similar, até o limite:
+    os de menor similaridade são os primeiros a sair. Se nem o mais similar
+    couber, ele entra sozinho, cortado no limite, para que a resposta não
+    fique sem nenhum fundamento.
+    """
+    limite = settings.RAG_CONTEXT_MAX_TOKENS
+    ordenados = sorted(chunks, key=lambda chunk: chunk["score"], reverse=True)
+
+    selecionados = []
+    total = 0
+    cortado = False
+    for chunk in ordenados:
+        tokens = estimate_tokens(chunk["source"]) + estimate_tokens(chunk["content"])
+        if total + tokens > limite:
+            break
+        selecionados.append(chunk)
+        total += tokens
+
+    if not selecionados and ordenados:
+        melhor = ordenados[0]
+        espaco = max(0, limite - estimate_tokens(melhor["source"])) * CHARS_PER_TOKEN
+        selecionados = [{**melhor, "content": melhor["content"][:espaco]}]
+        total = limite
+        cortado = True
+
+    descartados = len(ordenados) - len(selecionados)
+    if descartados or cortado:
+        logger.info(
+            "contexto_truncado usados=%s descartados=%s tokens_estimados=%s limite=%s",
+            len(selecionados),
+            descartados,
+            total,
+            limite,
+        )
+    return selecionados
 
 
 def _reply(

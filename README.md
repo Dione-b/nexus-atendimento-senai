@@ -214,9 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **36%**
+# **40%**
 
-9 de 25 tarefas
+10 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -244,7 +244,7 @@ Implementar indexação vetorial
 
 **Sprint 03 — RAG**
 
-1/4
+2/4
 
 Implementar busca semântica
 
@@ -367,5 +367,7 @@ Ainda precisam ser definidos:
 **Decisão registrada — Modelo de embeddings (issues #7 e #9):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`, modelo `nomic-embed-text`, 768 dimensões, sem custo e sem chave) e agora é o **OpenRouter** (`https://openrouter.ai/api/v1`), modelo `openai/text-embedding-3-small` com **768 dimensões** (o modelo tem 1536 por padrão e aceita redução), autenticado por `EMBEDDING_API_KEY` (chave OpenRouter). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` para `vector(768)`; como a dimensão continua 768, a troca de provedor **não exige nova migration**. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor continua sendo uma mudança apenas de `.env` (mais uma migration caso a dimensão mude). Atenção: vetores já gerados por outro modelo/provedor ficam em espaço vetorial diferente e precisam ser reindexados antes da busca semântica voltar a fazer sentido.
 
 **Decisão registrada — Indexação vetorial (issue #8):** a ingestão (`apps/rag/ingestion.py`) roda de forma síncrona logo após o upload e pela ação "Reindexar" do Django Admin; a troca do arquivo no admin remove os chunks antigos e reindexa (RN07). Transições de status do documento: `pendente → indexando → indexado | erro`. Só chunks de documentos `indexado` participam da busca (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07). Índice HNSW (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura sequencial) para ~3 ms.
+
+**Decisão registrada — Construção do contexto (issue #10):** o pipeline (`build_context()` em `apps/rag/pipeline.py`) envia ao LLM apenas os trechos que cabem em `RAG_CONTEXT_MAX_TOKENS` (padrão 1500), do mais para o menos similar; trechos entram inteiros e, se nem o mais similar couber, ele entra sozinho e cortado. Os tokens são **estimados localmente** (1 token ≈ 3 caracteres, conservador para português), sem dependência nova nem chamada extra à API. Somente os trechos enviados viram fontes `[Fonte N]` e registros de `Retrieval` (RN09). O contexto vai dentro de `<contexto>`/`<documento>` com o texto dos documentos escapado (`guardrails.as_untrusted_data`), impedindo que um documento feche o bloco de dados e se passe por instrução (RN10). A variável `LLM_CONTEXT_MAX_CHARS` foi substituída por `RAG_CONTEXT_MAX_TOKENS`.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.

@@ -313,3 +313,61 @@ class RetrieverTests(PipelineTestCase):
         self.assertEqual(item["content"], "O prazo de devolução é de 30 dias.")
         self.assertEqual(item["chunk_id"], self.chunk.pk)
         self.assertAlmostEqual(item["score"], 1.0, places=3)
+
+
+class ConstrucaoDeContextoTests(PipelineTestCase):
+    """Issue #10: contexto limitado por tokens, priorizando a similaridade."""
+
+    def _trecho(self, chunk, score, conteudo):
+        return {
+            "chunk_id": chunk.pk,
+            "content": conteudo,
+            "source": "Doc",
+            "score": score,
+        }
+
+    @override_settings(RAG_CONTEXT_MAX_TOKENS=22)
+    @mock.patch.object(pipeline.generator, "generate_answer")
+    @mock.patch.object(pipeline.retriever, "retrieve")
+    def test_limite_descarta_os_trechos_menos_similares(self, retrieve, generate):
+        # Cada trecho = "Doc" (1 token) + 30 caracteres (10 tokens) = 11 tokens.
+        baixo = self.chunk_do_documento(self.documento, "b" * 30)
+        medio = self.chunk_do_documento(self.documento, "m" * 30)
+        retrieve.return_value = [
+            self._trecho(baixo, 0.5, "b" * 30),
+            self._trecho(self.chunk, 0.9, "a" * 30),
+            self._trecho(medio, 0.7, "m" * 30),
+        ]
+        generate.return_value = GenerationResult(
+            text="Resposta. [Fonte 1]", model="claude-teste", latency_ms=10
+        )
+
+        resultado = pipeline.answer_question("Pergunta?", self.conversa_web)
+
+        # Só os dois mais similares, em ordem: é a numeração [Fonte N].
+        contexto = generate.call_args.args[1]
+        self.assertEqual([item["content"] for item in contexto], ["a" * 30, "m" * 30])
+        self.assertEqual([fonte.similarity for fonte in resultado.sources], [0.9, 0.7])
+
+        # Auditoria (RN09) registra exatamente o que o LLM recebeu.
+        auditados = set(Retrieval.objects.values_list("chunk_id", flat=True))
+        self.assertEqual(auditados, {self.chunk.pk, medio.pk})
+
+    @override_settings(RAG_CONTEXT_MAX_TOKENS=10)
+    @mock.patch.object(pipeline.generator, "generate_answer")
+    @mock.patch.object(pipeline.retriever, "retrieve")
+    def test_trecho_maior_que_o_limite_e_cortado(self, retrieve, generate):
+        retrieve.return_value = [self._trecho(self.chunk, 0.9, "x" * 300)]
+        generate.return_value = GenerationResult(
+            text="Resposta. [Fonte 1]", model="claude-teste", latency_ms=10
+        )
+
+        pipeline.answer_question("Pergunta?", self.conversa_web)
+
+        contexto = generate.call_args.args[1]
+        self.assertEqual(len(contexto), 1)
+        total = pipeline.estimate_tokens(contexto[0]["source"]) + pipeline.estimate_tokens(
+            contexto[0]["content"]
+        )
+        self.assertLessEqual(total, 10)
+        self.assertEqual(Retrieval.objects.count(), 1)
