@@ -1,5 +1,10 @@
 # **Storybook do projeto — Atendimento Inteligente com RAG**
 
+> **Novo no projeto?** Comece pelo **§16 — Execução e configuração**:
+> requisitos, `docker compose up`, `migrate`, `runserver` e a tabela completa
+> de variáveis de ambiente. As decisões arquiteturais (antes na seção 15)
+> estão arquivadas em [`docs/decisoes.md`](docs/decisoes.md).
+
 ## **1. Visão do produto**
 
 Desenvolver uma plataforma inteligente de atendimento ao cliente para uma empresa fictícia, utilizando Retrieval-Augmented Generation (RAG) para fornecer respostas contextualizadas com base nos documentos, políticas, produtos e serviços da organização.
@@ -122,11 +127,53 @@ O administrador acompanha o atendimento, verifica as fontes utilizadas e analisa
 
 ## **7. Funcionamento do RAG**
 
-O RAG será dividido em dois processos independentes: ingestão de conhecimento e recuperação de informação.
+O RAG é dividido em dois processos independentes: **ingestão de conhecimento**
+(executada pelo administrador) e **recuperação de informação** (executada a cada
+pergunta do cliente). Ambos usam o mesmo PostgreSQL + pgvector (seção 2), e os
+canais Web e Telegram compartilham o mesmo pipeline de recuperação (RN06).
 
-**Pipeline de ingestão**
+### **Pipeline de ingestão**
 
-**Pipeline de recuperação**
+Disparado pelo upload em `/base-conhecimento/` (US10) e pela ação
+"Reindexar" do Django Admin. Implementação: `apps/rag/ingestion.py`.
+
+| #   | Etapa                                                                   | Módulo                          | Configuração envolvida     |
+| --- | ----------------------------------------------------------------------- | ------------------------------- | -------------------------- |
+| 1   | Upload do arquivo (`.pdf`, `.txt` ou `.md`) → status `pendente`         | `apps.knowledge`                | `KNOWLEDGE_MAX_UPLOAD_MB`  |
+| 2   | Status → `indexando`                                                    | `ingestion.ingest_document`     | —                          |
+| 3   | Extração do texto e divisão em trechos com sobreposição                 | `chunking.process_document`      | `CHUNK_SIZE`, `CHUNK_OVERLAP` |
+| 4   | Geração dos vetores em lote na API compatível com OpenAI                | `embeddings.embed_document`     | `EMBEDDING_*`              |
+| 5   | Gravação dos `Chunk` e status → `indexado`                              | `apps.knowledge`                | índice HNSW (cosseno)      |
+| —   | Falha em qualquer etapa → status `erro` + `error_message` e log         | `ingestion`                     | —                          |
+
+A reindexação é **idempotente**: os chunks antigos são sempre substituídos, e
+excluir o documento apaga os chunks junto (cascade, RN07). Só documentos com
+status `indexado` participam das buscas (RN02).
+
+### **Pipeline de recuperação**
+
+Ponto único de entrada de uma pergunta: `pipeline.answer_question()`, em
+`apps/rag/pipeline.py`. As views Web (issue #15) e o bot do Telegram
+(issue #19) chamam esta mesma função — nenhum canal possui pipeline próprio
+(RN06).
+
+| #   | Etapa                          | O que acontece                                                                                                        |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | Guardrails de entrada          | prompt injection é bloqueada e pergunta fora do escopo é recusada **antes** da busca e do LLM (issue #21, US18)        |
+| 2   | Busca semântica                | a pergunta vira embedding e o pgvector devolve os `RAG_TOP_K` trechos mais similares do índice HNSW (issue #9)          |
+| 3   | Conhecimento insuficiente      | se nenhum trecho passar de `RAG_SCORE_THRESHOLD`, responde a falta de informação **sem chamar o LLM** (US17, RN04)      |
+| 4   | Construção do contexto         | seleciona os trechos que cabem em `RAG_CONTEXT_MAX_TOKENS`, do mais para o menos similar (issue #10)                    |
+| 5   | Geração                        | o LLM recebe o contexto em `<contexto>` com o texto escapado (RN10) e a exigência de citar `[Fonte N]` (RN03, issue #11) |
+| 6   | Guardrails de saída            | chaves, senhas, CPF e caminhos internos são removidos antes de chegar ao cliente (RN08)                                |
+| 7   | Auditoria                      | grava a `Message` e um `Retrieval` por trecho enviado, com a similaridade (RN09)                                       |
+| 8   | Falha do provedor              | devolve `LLM_FALLBACK_MESSAGE` sem expor dados internos (seção 13)                                                     |
+
+As tentativas bloqueadas e as remoções feitas na saída ficam registradas em
+`apps.monitoring.models.GuardrailEvent`, consultável pelo administrador (US24).
+
+Parâmetros de recuperação (`RAG_TOP_K`, `RAG_SCORE_THRESHOLD`, `RAG_TIMEOUT_MS`
+e `RAG_CONTEXT_MAX_TOKENS`) são todos configuráveis por variável de ambiente —
+veja a seção 16.3 e o `.env.example` (US19, RNF Portabilidade).
 
 ## **8. Modelagem de dados**
 
@@ -173,13 +220,15 @@ nexus/
 │
 ├── tests/
 ├── documents/
+├── docs/
+│   └── decisoes.md
 ├── requirements.txt
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
 
-A organização segue uma arquitetura de monólito modular, separando responsabilidades sem introduzir a complexidade de microsserviços.
+A organização segue uma arquitetura de monólito modular, separando responsabilidades sem introduzir a complexidade de microsserviços. O `docs/` guarda o material de apoio que não é especificação de produto — hoje o registro das decisões arquiteturais (seção 15).
 
 ## **10. Regras de negócio**
 
@@ -214,9 +263,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **60%**
+# **64%**
 
-15 de 25 tarefas
+16 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -280,7 +329,7 @@ Reutilizar pipeline RAG
 
 **Sprint 06 — Segurança e qualidade**
 
-1/5
+2/5
 
 Implementar guardrails
 
@@ -348,17 +397,27 @@ Atendimento humano integrado
 
 Arquitetura multi-tenant
 
-## **15. Decisões arquiteturais pendentes**
+## **15. Decisões arquiteturais**
 
-Algumas definições não foram fornecidas inicialmente. Adotei o nome fictício Nexus, uma arquitetura de monólito modular, pgvector e Django Templates como propostas para simplificar o desenvolvimento.
+Algumas definições não foram fornecidas inicialmente. O nome fictício Nexus, a
+arquitetura de monólito modular, o pgvector e o Django Templates foram adotados
+como propostas para simplificar o desenvolvimento.
 
-Decisões registradas:
+**O histórico completo das decisões foi arquivado em
+[`docs/decisoes.md`](docs/decisoes.md)** — com o contexto, o que foi escolhido,
+a implementação correspondente e as consequências operacionais de cada uma.
 
-- **Provedor e modelo de LLM:** Anthropic (família Claude), consumido pela API oficial da Anthropic (`anthropic`). O modelo é configurável por `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`), a chave por `ANTHROPIC_API_KEY`, e o system prompt e a mensagem de fallback por `LLM_SYSTEM_PROMPT` e `LLM_FALLBACK_MESSAGE` (ver `.env.example`). Detalhes na issue #28 e implementação em `apps/rag/generator.py` (issue #11).
+Resumo das decisões registradas:
 
-- **Estratégia de chunking e recuperação (issues #6, #9 e #28):** divisão em blocos de **500 caracteres** com **50 de sobreposição** (`CHUNK_SIZE`, `CHUNK_OVERLAP`), preservando parágrafos e títulos para manter o contexto (`apps/rag/chunking.py`). Recuperação por similaridade de cosseno com **top-5** trechos (`RAG_TOP_K`), limiar de similaridade `RAG_SCORE_THRESHOLD` (padrão `0`, ajustável por ambiente) e timeout de 2000 ms (`RAG_TIMEOUT_MS`) no índice HNSW (`apps/rag/retriever.py`). Valores no `.env.example`.
-
-- **Segmento comercial da empresa fictícia (issue #28):** **e-commerce de eletrônicos e informática** (computadores, celulares e acessórios). As políticas da base de conhecimento — devolução em 30 dias, garantia e garantia estendida, frete e prazo de entrega, parcelamento — alimentam as respostas do RAG e delimitam o escopo dos guardrails da issue #21 (RN03, RN08).
+| Decisão | Escolha | Issue |
+| --- | --- | --- |
+| Provedor e modelo de LLM | Anthropic (Claude), configurável por `ANTHROPIC_MODEL` | #28, #11 |
+| Modelo de embeddings | API compatível com OpenAI, padrão OpenRouter | #7, #9, #28 |
+| Chunking e recuperação | 500 caracteres / 50 de sobreposição, cosseno top-5 | #6, #9, #28 |
+| Segmento comercial | E-commerce de eletrônicos e informática | #28 |
+| Indexação vetorial | Ingestão síncrona, índice HNSW, status do documento | #8 |
+| Construção do contexto | Orçamento de `RAG_CONTEXT_MAX_TOKENS` com tokens estimados | #10 |
+| Controle de acesso ao admin | `NexusAdminSite` aplicando a RN01 | #4, #26 |
 
 Ainda precisam ser definidos:
 
@@ -366,10 +425,219 @@ Ainda precisam ser definidos:
 - Infraestrutura de hospedagem.
 - Métricas e limites aceitáveis de qualidade, custo e latência.
 
-**Decisão registrada — Modelo de embeddings (issues #7 e #9):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`, modelo `nomic-embed-text`, 768 dimensões, sem custo e sem chave) e agora é o **OpenRouter** (`https://openrouter.ai/api/v1`), modelo `openai/text-embedding-3-small` com **768 dimensões** (o modelo tem 1536 por padrão e aceita redução), autenticado por `EMBEDDING_API_KEY` (chave OpenRouter). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` para `vector(768)`; como a dimensão continua 768, a troca de provedor **não exige nova migration**. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor continua sendo uma mudança apenas de `.env` (mais uma migration caso a dimensão mude). Atenção: vetores já gerados por outro modelo/provedor ficam em espaço vetorial diferente e precisam ser reindexados antes da busca semântica voltar a fazer sentido.
-
-**Decisão registrada — Indexação vetorial (issue #8):** a ingestão (`apps/rag/ingestion.py`) roda de forma síncrona logo após o upload e pela ação "Reindexar" do Django Admin; a troca do arquivo no admin remove os chunks antigos e reindexa (RN07). Transições de status do documento: `pendente → indexando → indexado | erro`. Só chunks de documentos `indexado` participam da busca (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07). Índice HNSW (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura sequencial) para ~3 ms.
-
-**Decisão registrada — Construção do contexto (issue #10):** o pipeline (`build_context()` em `apps/rag/pipeline.py`) envia ao LLM apenas os trechos que cabem em `RAG_CONTEXT_MAX_TOKENS` (padrão 1500), do mais para o menos similar; trechos entram inteiros e, se nem o mais similar couber, ele entra sozinho e cortado. Os tokens são **estimados localmente** (1 token ≈ 3 caracteres, conservador para português), sem dependência nova nem chamada extra à API. Somente os trechos enviados viram fontes `[Fonte N]` e registros de `Retrieval` (RN09). O contexto vai dentro de `<contexto>`/`<documento>` com o texto dos documentos escapado (`guardrails.as_untrusted_data`), impedindo que um documento feche o bloco de dados e se passe por instrução (RN10). A variável `LLM_CONTEXT_MAX_CHARS` foi substituída por `RAG_CONTEXT_MAX_TOKENS`.
-
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
+
+## **16. Execução e configuração**
+
+Guia destinado a quem vai rodar o projeto pela primeira vez. Seguindo esta
+seção em ordem, o projeto sobe sem nenhum passo manual adicional
+(critério de aceitação da issue #25).
+
+### **16.1 Requisitos**
+
+| Requisito                | Versão mínima | Por que é necessário                                                     |
+| ------------------------ | ------------- | ------------------------------------------------------------------------- |
+| Python                   | 3.12           | execução da aplicação e das migrations                                    |
+| pip                      | —              | instalação de `requirements.txt`                                          |
+| Git                      | —              | obter o código                                                            |
+| Docker com Docker Compose | 2             | sobe o PostgreSQL + pgvector (`docker-compose.yml`)                        |
+| Chave da Anthropic       | —              | geração de respostas (`ANTHROPIC_API_KEY`)                                |
+| Chave do OpenRouter       | —              | geração de embeddings (`EMBEDDING_API_KEY`)                               |
+
+> O PostgreSQL é **obrigatório**: as migrations criam a extensão `pgvector` e o
+> índice HNSW, que não existem em outros bancos. Não é possível rodar o projeto
+> só com SQLite.
+
+### **16.2 Primeira execução**
+
+```bash
+# 1. Obter o código
+git clone https://github.com/Dione-b/nexus-projeto-final-senai.git
+cd nexus-projeto-final-senai
+
+# 2. Ambiente virtual e dependências
+python -m venv .venv
+.venv\Scripts\activate          # Windows — no Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Configuração por variáveis de ambiente (nunca versionada)
+copy .env.example .env          # Linux/macOS: cp .env.example .env
+#    edite .env: ANTHROPIC_API_KEY e EMBEDDING_API_KEY são as duas obrigatórias
+
+# 4. Banco de dados (PostgreSQL + pgvector)
+docker compose up -d
+docker compose ps               # aguarde "healthy" no serviço db
+
+# 5. Estrutura do banco e usuário administrador
+python manage.py migrate
+python manage.py createsuperuser
+
+# 6. Executar
+python manage.py runserver
+```
+
+Abra <http://127.0.0.1:8000>:
+
+| URL                        | O que é                                            | Acesso                     |
+| -------------------------- | -------------------------------------------------- | -------------------------- |
+| `/admin/`                  | Django Admin (7 modelos, RN01)                     | administrador              |
+| `/painel/`                 | painel administrativo: atendimentos e usuários (US20, US21, US25) | administrador |
+| `/base-conhecimento/`      | upload e indexação de documentos (US10)            | administrador              |
+| `/conversas/`              | chat Web mobile-first (US01–US05)                 | cliente                    |
+
+Após subir, cadastre um documento em `/base-conhecimento/` — ele é indexado
+automaticamente (seção 7) e já pode ser consultado no chat.
+
+### **16.3 Variáveis de ambiente**
+
+Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (35 no
+total — o arquivo e o código estão em sincronia). **Nenhuma outra é lida.**
+Toda configuração é portável: mudou a necessidade, mexe só na `.env`
+(RNF Portabilidade).
+
+**Segurança e rede**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | insegura (dev) | chave secreta. **Obrigatória em produção** — gere com `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
+| `DJANGO_DEBUG` | `True` | modo depuração. Use `False` em produção |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | hosts permitidos, separados por vírgula |
+
+**Banco de dados (PostgreSQL + pgvector)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DB_NAME` | `nexus` | nome do banco |
+| `DB_USER` | `nexus` | usuário |
+| `DB_PASSWORD` | `nexus` | senha — **troque fora de desenvolvimento** |
+| `DB_HOST` | `127.0.0.1` | host |
+| `DB_PORT` | `5432` | porta (a mesma usada no `docker-compose.yml`) |
+
+**Embeddings (API compatível com OpenAI)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `EMBEDDING_BASE_URL` | `https://openrouter.ai/api/v1` | endpoint. OpenAI `https://api.openai.com/v1`; Ollama local `http://127.0.0.1:11434/v1` |
+| `EMBEDDING_API_KEY` | vazio | chave da API. Obrigatória para OpenRouter/OpenAI; vazio só para Ollama local |
+| `EMBEDDING_MODEL` | `openai/text-embedding-3-small` | modelo que indexa os chunks. No OpenRouter o nome leva o prefixo do provedor |
+| `EMBEDDING_DIMENSIONS` | `768` | dimensão do vetor — define o tipo da coluna `Chunk.embedding`. **Mudou => gere uma migration e reindexe** |
+| `EMBEDDING_BATCH_SIZE` | `100` | textos enviados por requisição |
+| `EMBEDDING_TIMEOUT` | `30` | limite de cada requisição, em segundos |
+| `EMBEDDING_MAX_RETRIES` | `3` | tentativas extras em falha transitória (rede, 429, 5xx) |
+| `EMBEDDING_BACKOFF` | `1` | espera inicial do backoff exponencial, em segundos |
+
+**Chunking**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `CHUNK_SIZE` | `500` | tamanho do trecho, em caracteres |
+| `CHUNK_OVERLAP` | `50` | sobreposição entre trechos, em caracteres |
+
+**Recuperação e pipeline**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `RAG_TOP_K` | `5` | quantidade máxima de trechos por busca |
+| `RAG_SCORE_THRESHOLD` | `0` | similaridade mínima (0 a 1) para o trecho entrar no contexto |
+| `RAG_TIMEOUT_MS` | `2000` | limite da busca no PostgreSQL, em milissegundos |
+| `RAG_INSUFFICIENT_MESSAGE` | vazio | mensagem quando não há conhecimento suficiente; vazio usa o padrão do código |
+| `RAG_CONTEXT_MAX_TOKENS` | `1500` | orçamento de tokens do contexto enviado ao LLM (1 token ≈ 3 caracteres) |
+
+**Base de conhecimento**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `KNOWLEDGE_MAX_UPLOAD_MB` | `10` | tamanho máximo do arquivo no upload |
+
+**LLM (Anthropic Claude)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | — | chave da Anthropic — **obrigatória** |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | modelo de geração; `claude-sonnet-5-5` é a alternativa mais capaz |
+| `LLM_TIMEOUT` | `30` | limite da chamada ao provedor, em segundos |
+| `LLM_MAX_RETRIES` | `2` | tentativas extras em timeout, rate limit ou erro do provedor |
+| `LLM_MAX_TOKENS` | `1024` | limite de tokens da resposta |
+| `LLM_SYSTEM_PROMPT` | embutido no código | papel, escopo, formato com `[Fonte N]` e restrições. Aceita valor multilinha entre aspas; vazio usa o padrão |
+| `LLM_FALLBACK_MESSAGE` | embutido no código | mensagem exibida quando o provedor falha (seção 13) |
+
+**Guardrails**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `GUARDRAIL_BLOCK_MESSAGE` | vazio | resposta quando a manipulação é bloqueada; vazio usa o padrão do código |
+| `GUARDRAIL_OUT_OF_SCOPE_MESSAGE` | vazio | resposta quando a pergunta está fora do escopo (US18) |
+| `GUARDRAIL_EXTRA_IN_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **dentro** do escopo |
+| `GUARDRAIL_EXTRA_OUT_OF_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **fora** do escopo (recusado antes do LLM) |
+
+### **16.4 Provedores de LLM e embeddings**
+
+Os dois provedores são trocáveis **apenas pela `.env`** — nenhuma mudança de
+código (RNF Portabilidade). As decisões estão em
+[`docs/decisoes.md`](docs/decisoes.md).
+
+**LLM (seção 1.2)** — API oficial da Anthropic, cliente `anthropic`. Preencha
+`ANTHROPIC_API_KEY` em <https://console.anthropic.com/settings/keys> e ajuste
+`ANTHROPIC_MODEL`. Sem chave válida, toda pergunta devolve
+`LLM_FALLBACK_MESSAGE` — o restante do sistema continua funcionando.
+
+**Embeddings (seção 1.3)** — qualquer API no padrão OpenAI:
+
+| Provedor | `EMBEDDING_BASE_URL` | `EMBEDDING_MODEL` | `EMBEDDING_API_KEY` | Dimensão |
+| --- | --- | --- | --- | --- |
+| OpenRouter (padrão) | `https://openrouter.ai/api/v1` | `openai/text-embedding-3-small` | obrigatória | `768` |
+| OpenAI direta | `https://api.openai.com/v1` | `text-embedding-3-small` | obrigatória | `1536` ou `768` |
+| Ollama local | `http://127.0.0.1:11434/v1` | `nomic-embed-text` | vazia | `768` |
+
+> **Ao trocar de modelo ou de provedor:** os vetores já gerados passam a valer
+> em espaço vetorial diferente. **Reindexe todos os documentos** (botão
+> "Reindexar" no Django Admin) antes de voltar a buscar. Se a dimensão mudar,
+> é preciso também alterar `EMBEDDING_DIMENSIONS` e gerar uma migration.
+
+### **16.5 Bot do Telegram**
+
+**Ainda não faz parte do código desta branch** (issue #17, PR #55 aberto —
+Sprint 05). Enquanto o PR não for mesclado, não existe `TELEGRAM_BOT_TOKEN`
+nem qualquer variável `TELEGRAM_*` em `.env.example`, e o app
+`apps/telegram/` contém apenas estrutura vazia.
+
+Quando a Sprint 05 for implementada, a configuração será:
+
+1. Criar o bot com o [@BotFather](https://t.me/BotFather) no Telegram e copiar
+   o token recebido.
+2. Colocar esse token na `.env` (a variável será documentada aqui e no
+   `.env.example` junto com o código que a lê).
+3. Definir o modo de recebimento de mensagens (webhook ou polling), que será
+   parte da issue #18.
+
+O bot **não terá pipeline próprio**: ele chamará a mesma
+`pipeline.answer_question()` usada pela Web (RN06, issue #20). Até lá, o
+atendimento funciona apenas pelo chat em `/conversas/`.
+
+### **16.6 Comandos úteis e solução de problemas**
+
+| Comando | Para quê |
+| --- | --- |
+| `docker compose up -d` / `docker compose down` | subir / parar o PostgreSQL |
+| `docker compose logs db` | ver o log do banco |
+| `python manage.py check` | validar configuração, URLs e registros do admin |
+| `python manage.py makemigrations --check` | detectar modelos sem migration |
+| `python manage.py migrate` | aplicar migrations |
+| `python manage.py createsuperuser` | criar administrador do `/admin/` |
+| `python manage.py runserver` | servidor de desenvolvimento |
+| `python manage.py test` | suíte de testes |
+
+**Problemas comuns**
+
+| Sintoma | Causa provável | Solução |
+| --- | --- | --- |
+| `connection timeout expired` ao rodar comandos ou testes | PostgreSQL de pé | `docker compose up -d` e aguardar `healthy` |
+| Testes falham em `test_database`, `test_knowledge_upload` e demais `TestCase` | eles exigem o banco real | suba o Docker antes de `python manage.py test` |
+| Toda pergunta devolve `LLM_FALLBACK_MESSAGE` | chave da Anthropic ausente ou inválida | verifique `ANTHROPIC_API_KEY` no `.env` |
+| Documento fica com status `erro` | arquivo sem texto ou provedor de embeddings indisponível | veja `error_message` no admin e `docker compose logs` |
+| Busca semântica devolve nada | chunking ou embeddings nunca rodaram, ou dimensão trocou | confirme o status `indexado` e use "Reindexar" |
+| Erro de migration citando `vector` ou `hnsw` | extensão pgvector ausente | só existe no PostgreSQL — use o `docker-compose.yml` |
+| `EMBEDDING_DIMENSIONS` alterada | tipo da coluna `Chunk.embedding` mudou | gere a migration e reindexe tudo |
+
+**Arquivos que nunca devem ser versionados:** `.env` (as credenciais) — apenas
+`.env.example`, sem valores reais, é commitado.
