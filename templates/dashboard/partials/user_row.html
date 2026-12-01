@@ -1,0 +1,37 @@
+<li id="usuario-row-{{ usuario.pk }}" class="documento usuario-item">
+    <div class="usuario-item__info">
+        <span class="documento__titulo">{{ usuario }}</span>
+        <span class="badge badge--{{ usuario.role }}">{{ usuario.get_role_display }}</span>
+        {% if not usuario.is_active %}
+            <span class="badge badge--erro">Inativo</span>
+        {% endif %}
+        <small class="documento__meta">
+            {{ usuario.username }} · {{ usuario.email }}
+        </small>
+    </div>
+
+    <form method="post"
+          action="{% url 'accounts:user_change_role' usuario.pk %}"
+          class="usuario-item__acoes"
+          hx-post="{% url 'accounts:user_change_role' usuario.pk %}"
+          hx-target="#usuario-row-{{ usuario.pk }}"
+          hx-swap="outerHTML">
+        {% csrf_token %}
+        <label for="papel-{{ usuario.pk }}" class="sr-only">Papel de {{ usuario }}</label>
+        <select id="papel-{{ usuario.pk }}" name="role" class="select-inline">
+            {% for valor, rotulo in papeis %}
+                <option value="{{ valor }}" {% if usuario.role == valor %}selected{% endif %}>
+                    {{ rotulo }}
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="botao botao--sm">Salvar</button>
+    </form>
+
+    {% if sucesso_linha %}
+        <p class="mensagem mensagem--success usuario-item__aviso" role="status">{{ sucesso_linha }}</p>
+    {% endif %}
+    {% if erro_linha %}
+        <p class="mensagem mensagem--error usuario-item__aviso" role="alert">{{ erro_linha }}</p>
+    {% endif %}
+</li>
