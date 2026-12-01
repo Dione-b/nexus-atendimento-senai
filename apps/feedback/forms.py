@@ -16,7 +16,7 @@ class FeedbackForm(forms.ModelForm):
     conversas).
     """
 
-    rating = forms.ChoiceField(
+    rating = forms.TypedChoiceField(
         label="Nota",
         choices=NOTAS,
         coerce=int,
