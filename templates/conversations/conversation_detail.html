@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <h1>Conversa #{{ conversa.pk }}</h1>
+  <a href="{% url 'conversations:conversation_list' %}">← Voltar</a>
+
+  <div id="mensagens">
+    {% include "conversations/partials/message_list.html" %}
+  </div>
+
+  <form method="post" action="{% url 'conversations:message_send' conversa.pk %}"
+        hx-post="{% url 'conversations:message_send' conversa.pk %}"
+        hx-target="#mensagens" hx-swap="innerHTML">
+    {% csrf_token %}
+    <textarea name="content" rows="2" required></textarea>
+    <button type="submit">Enviar</button>
+  </form>
+</div>
+{% endblock %}

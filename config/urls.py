@@ -17,6 +17,8 @@ urlpatterns = [
     path("admin/", nexus_admin_site.urls),
     # Base de conhecimento (Sprint 02 — US10).
     path("base-conhecimento/", include("apps.knowledge.urls", namespace="knowledge")),
+    # Conversas / Atendimento Web (Sprint 04 — US02, US04).
+    path("conversas/", include("apps.conversations.urls", namespace="conversations")),
     # Avaliação das respostas (Sprint 04 — US05, issue #16).
     path("feedback/", include("apps.feedback.urls", namespace="feedback")),
     # As demais rotas serão incluídas nas próximas sprints.
