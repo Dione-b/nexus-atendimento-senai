@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <h1>Minhas conversas</h1>
+  <form method="post" action="{% url 'conversations:conversation_create' %}">
+    {% csrf_token %}
+    <button type="submit">Nova conversa</button>
+  </form>
+  <ul>
+    {% for c in conversas %}
+      <li>
+        <a href="{% url 'conversations:conversation_detail' c.pk %}">
+          Conversa #{{ c.pk }} — {{ c.created_at|date:"d/m/Y H:i" }}
+        </a>
+      </li>
+    {% empty %}
+      <li>Nenhuma conversa ainda.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

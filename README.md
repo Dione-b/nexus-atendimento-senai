@@ -214,6 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
+# **32%**
+
+8 de 25 tarefas
 # **40%**
 
 10 de 25 tarefas
@@ -256,7 +259,7 @@ Implementar pipeline de respostas
 
 **Sprint 04 — Atendimento Web**
 
-0/4
+1/4
 
 Construir interface mobile-first
 
