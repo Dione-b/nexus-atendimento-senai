@@ -1,0 +1,40 @@
+<form method="post"
+      action="{% url 'feedback:avaliar' mensagem.pk %}"
+      class="formulario avaliacao"
+      hx-post="{% url 'feedback:avaliar' mensagem.pk %}"
+      hx-target="closest .avaliacao"
+      hx-swap="outerHTML">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <ul class="erros">
+            {% for erro in form.non_field_errors %}
+                <li class="erro" role="alert">{{ erro }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <fieldset class="avaliacao__notas">
+        <legend>Avalie esta resposta</legend>
+        {{ form.rating }}
+        {% for erro in form.rating.errors %}
+            <p class="erro" role="alert">{{ erro }}</p>
+        {% endfor %}
+    </fieldset>
+
+    <div class="campo">
+        <label for="{{ form.comment.id_for_label }}">{{ form.comment.label }}</label>
+        {{ form.comment }}
+        {% for erro in form.comment.errors %}
+            <p class="erro" role="alert">{{ erro }}</p>
+        {% endfor %}
+    </div>
+
+    <button type="submit" class="botao">Enviar avaliação</button>
+
+    {% if avaliacao %}
+        <p class="avaliacao__estado" role="status">
+            Você avaliou esta resposta com nota {{ avaliacao.rating }}/5.
+        </p>
+    {% endif %}
+</form>
