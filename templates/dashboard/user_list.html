@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Usuários e papéis — Painel administrativo{% endblock %}
+
+{% block content %}
+    <div class="painel-topo">
+        <div>
+            <h1>Usuários e permissões</h1>
+            <p class="ajuda">
+                Gerencie os papéis de acesso (administrador ou cliente). Somente administradores podem alterar permissões (US25, RN01).
+            </p>
+        </div>
+        <a href="{% url 'monitoring:dashboard' %}" class="botao-secundario">Voltar ao painel</a>
+    </div>
+
+    {% if messages %}
+        <ul class="mensagens">
+            {% for mensagem in messages %}
+                <li class="mensagem mensagem--{{ mensagem.tags }}" role="status">{{ mensagem }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <p class="ajuda resumo-inline">
+        Total: <strong>{{ total_usuarios }}</strong> ·
+        Administradores: <strong>{{ total_admins }}</strong> ·
+        Clientes: <strong>{{ total_clientes }}</strong>
+    </p>
+
+    <form method="get"
+          action="{% url 'accounts:user_list' %}"
+          class="filtros card"
+          hx-get="{% url 'accounts:user_list' %}"
+          hx-target="#lista-usuarios"
+          hx-swap="innerHTML"
+          hx-push-url="true">
+        <div class="campo">
+            <label for="busca-usuarios">Buscar usuário</label>
+            <input id="busca-usuarios"
+                   type="search"
+                   name="q"
+                   value="{{ busca }}"
+                   placeholder="Nome, username ou e-mail">
+        </div>
+
+        <div class="campo">
+            <label for="filtro-papel">Papel</label>
+            <select id="filtro-papel" name="papel">
+                <option value="">Todos os papéis</option>
+                {% for valor, rotulo in papeis %}
+                    <option value="{{ valor }}" {% if papel_selecionado == valor %}selected{% endif %}>
+                        {{ rotulo }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="submit" class="botao">Filtrar</button>
+    </form>
+
+    <section id="lista-usuarios" aria-label="Lista de usuários">
+        {% include "dashboard/partials/user_table.html" %}
+    </section>
+{% endblock %}

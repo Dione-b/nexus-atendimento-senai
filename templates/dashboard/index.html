@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Painel administrativo — Nexus Atendimento{% endblock %}
+
+{% block content %}
+    <div class="painel-topo">
+        <div>
+            <h1>Painel administrativo</h1>
+            <p class="ajuda">
+                Resumo de atendimentos, base de conhecimento, avaliações e permissões (US20).
+            </p>
+        </div>
+        <nav class="painel-atalhos" aria-label="Atalhos administrativos">
+            <a href="{% url 'conversations:admin_list' %}" class="botao-secundario">Atendimentos</a>
+            <a href="{% url 'knowledge:document_list' %}" class="botao-secundario">Base de conhecimento</a>
+            <a href="{% url 'accounts:user_list' %}" class="botao-secundario">Usuários e papéis</a>
+            <a href="{% url 'admin:index' %}" class="botao-secundario">Django Admin</a>
+        </nav>
+    </div>
+
+    <section class="metricas-grid" aria-label="Indicadores principais">
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Conversas</span>
+            <strong class="metrica-card__valor">{{ metricas.total_conversas }}</strong>
+            <small class="metrica-card__detalhe">
+                Web: {{ metricas.conversas_web }} · Telegram: {{ metricas.conversas_telegram }}
+            </small>
+            <small class="metrica-card__detalhe">
+                {{ metricas.total_mensagens }} mensage{{ metricas.total_mensagens|pluralize:"m,ns" }} no total
+            </small>
+        </article>
+
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Documentos indexados</span>
+            <strong class="metrica-card__valor">
+                {{ metricas.documentos_indexados }} / {{ metricas.total_documentos }}
+            </strong>
+            <small class="metrica-card__detalhe">
+                Pendentes: {{ metricas.documentos_pendentes }} · Erro: {{ metricas.documentos_erro }}
+            </small>
+        </article>
+
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Taxa de feedback</span>
+            <strong class="metrica-card__valor">{{ metricas.taxa_feedback|floatformat:1 }}%</strong>
+            <small class="metrica-card__detalhe">
+                {{ metricas.respostas_avaliadas }} de {{ metricas.respostas_assistente }} respostas avaliadas
+            </small>
+            <small class="metrica-card__detalhe">
+                {% if metricas.media_feedback is not None %}
+                    Nota média: {{ metricas.media_feedback|floatformat:1 }} / 5 ({{ metricas.total_feedbacks }})
+                {% else %}
+                    Nenhuma avaliação registrada
+                {% endif %}
+            </small>
+        </article>
+
+        <article class="metrica-card">
+            <span class="metrica-card__rotulo">Usuários</span>
+            <strong class="metrica-card__valor">{{ metricas.total_usuarios }}</strong>
+            <small class="metrica-card__detalhe">
+                Administradores: {{ metricas.total_admins }} · Clientes: {{ metricas.total_clientes }}
+            </small>
+        </article>
+    </section>
+
+    <section class="painel-secao" aria-label="Atendimentos recentes">
+        <div class="secao-cabecalho">
+            <h2>Atendimentos recentes</h2>
+            <a href="{% url 'conversations:admin_list' %}">Ver todos</a>
+        </div>
+
+        {% if atendimentos_recentes %}
+            <ul class="documentos">
+                {% for conversa in atendimentos_recentes %}
+                    <li class="documento">
+                        <a href="{% url 'conversations:admin_detail' conversa.pk %}" class="documento__titulo">
+                            Conversa #{{ conversa.pk }} — {{ conversa.user }}
+                        </a>
+                        <span class="badge badge--{{ conversa.channel }}">
+                            {{ conversa.get_channel_display }}
+                        </span>
+                        <small class="documento__meta">
+                            {{ conversa.total_mensagens }} msg ·
+                            {{ conversa.total_feedbacks }} avaliaç{{ conversa.total_feedbacks|pluralize:"ão,ões" }} ·
+                            {{ conversa.created_at|date:"d/m/Y H:i" }}
+                        </small>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="vazio">Nenhum atendimento registrado ainda.</p>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -13,8 +13,15 @@ from apps.accounts.admin_site import nexus_admin_site
 
 urlpatterns = [
     # Django Admin (Sprint 01 — issue #4): também serve de login para o
-    # administrador acessar a base de conhecimento.
+    # administrador acessar a base de conhecimento e o painel.
     path("admin/", nexus_admin_site.urls),
+    # Painel administrativo completo (issue #26 — US20, US21, US25, RN01).
+    path("painel/", include("apps.monitoring.urls", namespace="monitoring")),
+    path(
+        "painel/atendimentos/",
+        include("apps.conversations.urls", namespace="conversations"),
+    ),
+    path("painel/usuarios/", include("apps.accounts.urls", namespace="accounts")),
     # Base de conhecimento (Sprint 02 — US10).
     path("base-conhecimento/", include("apps.knowledge.urls", namespace="knowledge")),
     # As demais rotas serão incluídas nas próximas sprints.

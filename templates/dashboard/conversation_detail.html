@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Conversa #{{ conversa.pk }} — Painel administrativo{% endblock %}
+
+{% block content %}
+    <div class="painel-topo">
+        <div>
+            <h1>Conversa #{{ conversa.pk }}</h1>
+            <p class="ajuda">
+                Cliente: <strong>{{ conversa.user }}</strong> ({{ conversa.user.email }}) ·
+                Canal: <span class="badge badge--{{ conversa.channel }}">{{ conversa.get_channel_display }}</span> ·
+                Iniciada em {{ conversa.created_at|date:"d/m/Y H:i" }}
+            </p>
+        </div>
+        <a href="{% url 'conversations:admin_list' %}" class="botao-secundario">Voltar aos atendimentos</a>
+    </div>
+
+    {% if mensagens %}
+        <ol class="chat-historico">
+            {% for mensagem in mensagens %}
+                <li class="chat-item chat-item--{{ mensagem.role }}">
+                    <div class="chat-item__cabecalho">
+                        <strong>{{ mensagem.get_role_display }}</strong>
+                        <small class="documento__meta">{{ mensagem.created_at|date:"d/m/Y H:i" }}</small>
+                    </div>
+                    <p class="chat-item__conteudo">{{ mensagem.content }}</p>
+
+                    {% if mensagem.retrievals.all %}
+                        <div class="chat-item__fontes">
+                            <small class="ajuda">Fontes utilizadas (RN09):</small>
+                            <ul class="fontes-lista">
+                                {% for retrieval in mensagem.retrievals.all %}
+                                    <li class="badge">
+                                        {{ retrieval.chunk.document.title }}
+                                        ({{ retrieval.similarity|floatformat:2 }})
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    {% if mensagem.feedbacks.all %}
+                        <div class="chat-item__feedbacks">
+                            {% for fb in mensagem.feedbacks.all %}
+                                <p class="ajuda">
+                                    Avaliação: <strong>{{ fb.rating }}/5</strong>
+                                    {% if fb.comment %}— {{ fb.comment }}{% endif %}
+                                </p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <p class="vazio">Esta conversa ainda não possui mensagens.</p>
+    {% endif %}
+{% endblock %}
