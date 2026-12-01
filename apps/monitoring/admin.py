@@ -2,10 +2,12 @@
 
 from django.contrib import admin
 
+from apps.accounts.admin_site import nexus_admin_site
+
 from .models import GuardrailEvent
 
 
-@admin.register(GuardrailEvent)
+@admin.register(GuardrailEvent, site=nexus_admin_site)
 class GuardrailEventAdmin(admin.ModelAdmin):
     """Consulta das tentativas bloqueadas pelo administrador (US24)."""
 
