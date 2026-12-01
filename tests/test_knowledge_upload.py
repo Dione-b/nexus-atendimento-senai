@@ -8,6 +8,7 @@ Cobre os critérios de aceitação:
 
 import shutil
 import tempfile
+from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -92,11 +93,17 @@ class PermissaoTests(BaseDeConhecimentoTestCase):
 
 
 class UploadTests(BaseDeConhecimentoTestCase):
-    """Critério: documento enviado aparece com status "pendente"."""
+    """Critério: documento enviado aparece com status "pendente".
+
+    A indexação (issue #8) é mockada aqui; ela é testada em test_ingestion.py.
+    """
 
     def setUp(self):
         super().setUp()
         self.client.login(username="admin", password="senha-forte-123")
+        patcher = mock.patch("apps.knowledge.views.ingest_document", return_value=True)
+        self.ingest = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_upload_pdf_cria_documento_pendente(self):
         """O documento é criado com status pendente e o arquivo fica em MEDIA_ROOT."""

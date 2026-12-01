@@ -39,6 +39,9 @@ class DocumentUploadForm(forms.ModelForm):
 
     def clean_arquivo(self):
         arquivo = self.cleaned_data["arquivo"]
+        # Edição no admin sem trocar o arquivo: o arquivo atual já foi validado.
+        if "arquivo" not in self.changed_data:
+            return arquivo
         extensao = Path(arquivo.name).suffix.lower()
 
         # 1) Extensão (formatos do MVP)
