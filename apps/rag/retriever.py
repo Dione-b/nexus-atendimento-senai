@@ -4,9 +4,10 @@ Implementa a issue #9 (US15 e US19): recebe uma pergunta em texto, gera o
 embedding correspondente e devolve os trechos mais parecidos do PostgreSQL,
 usando a similaridade de cosseno sobre o índice HNSW criado na issue #3.
 
-Contrato de saída (definido em `apps/rag/generator.py`): lista de dicionários
-{"content": ..., "source": ..., "score": ...} em ordem decrescente de
-similaridade — a mais relevante primeiro.
+Contrato de saída (consumido por `apps/rag/pipeline.py`): lista de dicionários
+{"content": ..., "source": ..., "score": ..., "chunk_id": ...} em ordem
+decrescente de similaridade — a mais relevante primeiro. `chunk_id` permite ao
+pipeline gravar a auditoria RN09 (Retrieval) sem refazer a busca.
 
 Configuração por variáveis de ambiente (US19, RNF Portabilidade), lida em
 `config/settings.py`: `RAG_TOP_K`, `RAG_SCORE_THRESHOLD` e `RAG_TIMEOUT_MS`,
@@ -54,7 +55,8 @@ def retrieve(query: str, top_k: int | None = None, score_threshold: float | None
     """Devolve os trechos mais parecidos com `query`, em ordem de relevância.
 
     Cada item é ``{"content": texto, "source": título do documento,
-    "score": similaridade}``, com `score` entre -1 e 1 (1 = mesmo significado).
+    "score": similaridade, "chunk_id": id do chunk}``, com `score` entre -1
+    e 1 (1 = mesmo significado).
 
     - `top_k` e `score_threshold` sobrescrevem o configurado em ambiente.
     - Lista vazia quando nada passa no limiar ou a pergunta está em branco.
@@ -101,15 +103,23 @@ def _configurar(top_k: int | None, score_threshold: float | None) -> _Config:
     )
 
 
+def searchable_chunks():
+    """Chunks que podem participar da busca (RN02, RN07 — issue #8).
+
+    Apenas trechos com vetor de documentos "indexado". Documentos pendentes,
+    em indexação, com erro ou excluídos ficam de fora.
+    """
+    return Chunk.objects.filter(
+        document__status=Document.Status.INDEXADO,
+        # Chunk nunca indexado não tem vetor e quebraria a comparação.
+        embedding__isnull=False,
+    )
+
+
 def _buscar(vetor, config: _Config) -> list[dict]:
     """Consulta o pgvector pela similaridade de cosseno e monta o resultado."""
     consulta = (
-        Chunk.objects.filter(
-            # RN02: documento pendente ou com erro não entra na recuperação.
-            document__status=Document.Status.INDEXADO,
-            # Chunk nunca indexado não tem vetor e quebraria a comparação.
-            embedding__isnull=False,
-        )
+        searchable_chunks()
         .annotate(distancia=CosineDistance(F("embedding"), vetor))
         # O índice HNSW (vector_cosine_ops) atende a ordenação por <=>.
         .order_by("distancia")
@@ -123,7 +133,7 @@ def _buscar(vetor, config: _Config) -> list[dict]:
 
 
 def _montar(linhas, score_threshold: float) -> list[dict]:
-    """Converte os chunks no formato do `generator.py`, cortando pelo limiar.
+    """Converte os chunks no formato consumido pelo pipeline, cortando pelo limiar.
 
     O corte vem depois do `top_k` e não muda o resultado: como a lista já vem
     ordenada por similaridade decrescente, filtrar por um limiar remove sempre
@@ -139,6 +149,8 @@ def _montar(linhas, score_threshold: float) -> list[dict]:
                 "content": linha.content,
                 "source": linha.document.title or "Documento",
                 "score": round(score, 4),
+                # Necessário ao pipeline gravar a auditoria RN09 (Retrieval).
+                "chunk_id": linha.pk,
             }
         )
     return resultado

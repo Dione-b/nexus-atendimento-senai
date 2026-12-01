@@ -14,9 +14,9 @@
     </div>
 
     <form method="get"
-          action="{% url 'conversations:admin_list' %}"
+          action="{% url 'conversations_admin:admin_list' %}"
           class="filtros card"
-          hx-get="{% url 'conversations:admin_list' %}"
+          hx-get="{% url 'conversations_admin:admin_list' %}"
           hx-target="#lista-atendimentos"
           hx-swap="innerHTML"
           hx-push-url="true">

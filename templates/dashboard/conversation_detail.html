@@ -12,7 +12,7 @@
                 Iniciada em {{ conversa.created_at|date:"d/m/Y H:i" }}
             </p>
         </div>
-        <a href="{% url 'conversations:admin_list' %}" class="botao-secundario">Voltar aos atendimentos</a>
+        <a href="{% url 'conversations_admin:admin_list' %}" class="botao-secundario">Voltar aos atendimentos</a>
     </div>
 
     {% if mensagens %}

@@ -15,7 +15,7 @@
             {% if request.user.is_authenticated and request.user.is_active %}
                 {% if request.user.is_administrator or request.user.is_superuser %}
                     <a href="{% url 'monitoring:dashboard' %}">Painel</a>
-                    <a href="{% url 'conversations:admin_list' %}">Atendimentos</a>
+                    <a href="{% url 'conversations_admin:admin_list' %}">Atendimentos</a>
                     <a href="{% url 'knowledge:document_list' %}">Base de conhecimento</a>
                     <a href="{% url 'accounts:user_list' %}">Usuários</a>
                 {% endif %}

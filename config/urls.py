@@ -19,11 +19,13 @@ urlpatterns = [
     path("painel/", include("apps.monitoring.urls", namespace="monitoring")),
     path(
         "painel/atendimentos/",
-        include("apps.conversations.urls", namespace="conversations"),
+        include("apps.conversations.admin_urls", namespace="conversations_admin"),
     ),
     path("painel/usuarios/", include("apps.accounts.urls", namespace="accounts")),
     # Base de conhecimento (Sprint 02 — US10).
     path("base-conhecimento/", include("apps.knowledge.urls", namespace="knowledge")),
+    # Conversas / Atendimento Web (Sprint 04 — US02, US04).
+    path("conversas/", include("apps.conversations.urls", namespace="conversations")),
     # As demais rotas serão incluídas nas próximas sprints.
 ]
 

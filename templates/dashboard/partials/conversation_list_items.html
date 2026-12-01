@@ -2,7 +2,7 @@
     <ul class="documentos">
         {% for conversa in conversas %}
             <li class="documento">
-                <a href="{% url 'conversations:admin_detail' conversa.pk %}" class="documento__titulo">
+                <a href="{% url 'conversations_admin:admin_detail' conversa.pk %}" class="documento__titulo">
                     Conversa #{{ conversa.pk }} — {{ conversa.user }}
                 </a>
                 <span class="badge badge--{{ conversa.channel }}">

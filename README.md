@@ -214,9 +214,12 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **28%**
+# **32%**
 
-7 de 25 tarefas
+8 de 25 tarefas
+# **40%**
+
+10 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -232,7 +235,7 @@ Configurar Django Admin
 
 **Sprint 02 — Base de conhecimento**
 
-2/4
+4/4
 
 Implementar upload de documentos
 
@@ -244,7 +247,7 @@ Implementar indexação vetorial
 
 **Sprint 03 — RAG**
 
-1/4
+2/4
 
 Implementar busca semântica
 
@@ -256,7 +259,7 @@ Implementar pipeline de respostas
 
 **Sprint 04 — Atendimento Web**
 
-0/4
+1/4
 
 Construir interface mobile-first
 
@@ -356,14 +359,20 @@ Decisões registradas:
 
 - **Provedor e modelo de LLM:** Anthropic (família Claude), consumido pela API oficial da Anthropic (`anthropic`). O modelo é configurável por `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`), a chave por `ANTHROPIC_API_KEY`, e o system prompt e a mensagem de fallback por `LLM_SYSTEM_PROMPT` e `LLM_FALLBACK_MESSAGE` (ver `.env.example`). Detalhes na issue #28 e implementação em `apps/rag/generator.py` (issue #11).
 
+- **Estratégia de chunking e recuperação (issues #6, #9 e #28):** divisão em blocos de **500 caracteres** com **50 de sobreposição** (`CHUNK_SIZE`, `CHUNK_OVERLAP`), preservando parágrafos e títulos para manter o contexto (`apps/rag/chunking.py`). Recuperação por similaridade de cosseno com **top-5** trechos (`RAG_TOP_K`), limiar de similaridade `RAG_SCORE_THRESHOLD` (padrão `0`, ajustável por ambiente) e timeout de 2000 ms (`RAG_TIMEOUT_MS`) no índice HNSW (`apps/rag/retriever.py`). Valores no `.env.example`.
+
+- **Segmento comercial da empresa fictícia (issue #28):** **e-commerce de eletrônicos e informática** (computadores, celulares e acessórios). As políticas da base de conhecimento — devolução em 30 dias, garantia e garantia estendida, frete e prazo de entrega, parcelamento — alimentam as respostas do RAG e delimitam o escopo dos guardrails da issue #21 (RN03, RN08).
+
 Ainda precisam ser definidos:
 
-- Estratégia de chunking e recuperação.
-- Segmento comercial da empresa fictícia.
 - Autenticação dos clientes e identificação entre canais.
 - Infraestrutura de hospedagem.
 - Métricas e limites aceitáveis de qualidade, custo e latência.
 
-**Decisão registrada — Modelo de embeddings (issue #7):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`), modelo `nomic-embed-text` com **768 dimensões**, para rodar sem custo e sem chave de API (issue #9). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` de 1536 para 768. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor (ex.: OpenAI `text-embedding-3-small` com 1536) continua sendo uma mudança apenas de `.env` mais uma migration de dimensão.
+**Decisão registrada — Modelo de embeddings (issues #7 e #9):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`, modelo `nomic-embed-text`, 768 dimensões, sem custo e sem chave) e agora é o **OpenRouter** (`https://openrouter.ai/api/v1`), modelo `openai/text-embedding-3-small` com **768 dimensões** (o modelo tem 1536 por padrão e aceita redução), autenticado por `EMBEDDING_API_KEY` (chave OpenRouter). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` para `vector(768)`; como a dimensão continua 768, a troca de provedor **não exige nova migration**. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor continua sendo uma mudança apenas de `.env` (mais uma migration caso a dimensão mude). Atenção: vetores já gerados por outro modelo/provedor ficam em espaço vetorial diferente e precisam ser reindexados antes da busca semântica voltar a fazer sentido.
+
+**Decisão registrada — Indexação vetorial (issue #8):** a ingestão (`apps/rag/ingestion.py`) roda de forma síncrona logo após o upload e pela ação "Reindexar" do Django Admin; a troca do arquivo no admin remove os chunks antigos e reindexa (RN07). Transições de status do documento: `pendente → indexando → indexado | erro`. Só chunks de documentos `indexado` participam da busca (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07). Índice HNSW (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura sequencial) para ~3 ms.
+
+**Decisão registrada — Construção do contexto (issue #10):** o pipeline (`build_context()` em `apps/rag/pipeline.py`) envia ao LLM apenas os trechos que cabem em `RAG_CONTEXT_MAX_TOKENS` (padrão 1500), do mais para o menos similar; trechos entram inteiros e, se nem o mais similar couber, ele entra sozinho e cortado. Os tokens são **estimados localmente** (1 token ≈ 3 caracteres, conservador para português), sem dependência nova nem chamada extra à API. Somente os trechos enviados viram fontes `[Fonte N]` e registros de `Retrieval` (RN09). O contexto vai dentro de `<contexto>`/`<documento>` com o texto dos documentos escapado (`guardrails.as_untrusted_data`), impedindo que um documento feche o bloco de dados e se passe por instrução (RN10). A variável `LLM_CONTEXT_MAX_CHARS` foi substituída por `RAG_CONTEXT_MAX_TOKENS`.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.

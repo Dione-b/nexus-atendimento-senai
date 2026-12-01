@@ -11,7 +11,7 @@
             </p>
         </div>
         <nav class="painel-atalhos" aria-label="Atalhos administrativos">
-            <a href="{% url 'conversations:admin_list' %}" class="botao-secundario">Atendimentos</a>
+            <a href="{% url 'conversations_admin:admin_list' %}" class="botao-secundario">Atendimentos</a>
             <a href="{% url 'knowledge:document_list' %}" class="botao-secundario">Base de conhecimento</a>
             <a href="{% url 'accounts:user_list' %}" class="botao-secundario">Usuários e papéis</a>
             <a href="{% url 'admin:index' %}" class="botao-secundario">Django Admin</a>
@@ -67,14 +67,14 @@
     <section class="painel-secao" aria-label="Atendimentos recentes">
         <div class="secao-cabecalho">
             <h2>Atendimentos recentes</h2>
-            <a href="{% url 'conversations:admin_list' %}">Ver todos</a>
+            <a href="{% url 'conversations_admin:admin_list' %}">Ver todos</a>
         </div>
 
         {% if atendimentos_recentes %}
             <ul class="documentos">
                 {% for conversa in atendimentos_recentes %}
                     <li class="documento">
-                        <a href="{% url 'conversations:admin_detail' conversa.pk %}" class="documento__titulo">
+                        <a href="{% url 'conversations_admin:admin_detail' conversa.pk %}" class="documento__titulo">
                             Conversa #{{ conversa.pk }} — {{ conversa.user }}
                         </a>
                         <span class="badge badge--{{ conversa.channel }}">

@@ -18,7 +18,24 @@ logger = logging.getLogger(__name__)
 
 
 class EmbeddingError(Exception):
-    """Erro ao gerar embeddings (API indisponível ou resposta inválida)."""
+    """Erro ao gerar embeddings (API indisponível ou resposta inválida).
+
+    `str(exc)` traz o detalhe técnico (vai para o log); `user_message` é o
+    texto mostrado ao administrador no status do documento.
+    """
+
+    def __init__(self, message, user_message="Resposta inválida do serviço de embeddings."):
+        super().__init__(message)
+        self.user_message = user_message
+
+
+def _user_message_for(status_code):
+    """Mensagem clara para o administrador a partir do status HTTP."""
+    if status_code in (401, 403):
+        return "Chave da API de embeddings ausente ou inválida. Verifique o .env."
+    if status_code == 429:
+        return "Limite de uso da API de embeddings atingido. Tente reindexar mais tarde."
+    return "Serviço de embeddings indisponível. Tente reindexar mais tarde."
 
 
 def embed_texts(texts):
@@ -62,7 +79,7 @@ def embed_document(document, texts=None):
         with transaction.atomic():
             # Nenhum chunk pode ficar sem vetor: remove os que não receberam.
             document.chunks.filter(embedding__isnull=True).delete()
-            _mark_error(document, str(exc))
+            _mark_error(document, exc.user_message)
         return False
 
     with transaction.atomic():
@@ -95,6 +112,7 @@ def _post_embeddings(batch):
 
     attempts = settings.EMBEDDING_MAX_RETRIES + 1
     last_error = "erro desconhecido"
+    last_status = None
 
     for attempt in range(attempts):
         try:
@@ -107,6 +125,7 @@ def _post_embeddings(batch):
         except requests.RequestException as exc:
             last_error, retryable = str(exc), True
         else:
+            last_status = response.status_code
             if response.status_code == 200:
                 try:
                     return response.json()
@@ -121,7 +140,10 @@ def _post_embeddings(batch):
         if attempt < attempts - 1:
             time.sleep(settings.EMBEDDING_BACKOFF * (2 ** attempt))
 
-    raise EmbeddingError(f"Falha ao chamar a API de embeddings: {last_error}")
+    raise EmbeddingError(
+        f"Falha ao chamar a API de embeddings: {last_error}",
+        user_message=_user_message_for(last_status),
+    )
 
 
 def _extract_vectors(payload, expected_count):

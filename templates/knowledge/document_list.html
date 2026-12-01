@@ -5,8 +5,9 @@
 {% block content %}
     <h1>Base de conhecimento</h1>
     <p>
-        Envie documentos em PDF, TXT ou MD. Cada envio fica com status
-        <strong>pendente</strong> até a indexação (US10).
+        Envie documentos em PDF, TXT ou MD. Cada envio é indexado
+        automaticamente: <strong>pendente</strong> → <strong>indexando</strong>
+        → <strong>indexado</strong> ou <strong>erro</strong> (US14).
     </p>
 
     {% if messages %}
@@ -33,8 +34,12 @@
                     </span>
                     <small class="documento__meta">
                         {{ documento.enviado_por|default:"—" }} ·
-                        {{ documento.created_at|date:"d/m/Y H:i" }}
+                        {{ documento.created_at|date:"d/m/Y H:i" }} ·
+                        {{ documento.total_chunks }} trecho{{ documento.total_chunks|pluralize }}
                     </small>
+                    {% if documento.status == "erro" and documento.error_message %}
+                        <small class="documento__erro">{{ documento.error_message|truncatechars:200 }}</small>
+                    {% endif %}
                 </li>
             {% endfor %}
         </ul>

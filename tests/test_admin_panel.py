@@ -64,9 +64,9 @@ class PainelAdminBaseTestCase(TestCase):
         )
 
         self.url_dashboard = reverse("monitoring:dashboard")
-        self.url_atendimentos = reverse("conversations:admin_list")
+        self.url_atendimentos = reverse("conversations_admin:admin_list")
         self.url_atendimento_detalhe = reverse(
-            "conversations:admin_detail", args=[self.conversa.pk]
+            "conversations_admin:admin_detail", args=[self.conversa.pk]
         )
         self.url_usuarios = reverse("accounts:user_list")
         self.url_alterar_papel = reverse(

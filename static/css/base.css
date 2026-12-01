@@ -262,6 +262,16 @@ h2 {
     color: #b45309;
 }
 
+.badge--indexando {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+}
+
+.documento__erro {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+}
+
 .badge--indexado {
     background-color: #dcfce7;
     color: var(--color-success);
