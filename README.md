@@ -214,12 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **32%**
+# **60%**
 
-8 de 25 tarefas
-# **40%**
-
-10 de 25 tarefas
+15 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -247,7 +244,7 @@ Implementar indexação vetorial
 
 **Sprint 03 — RAG**
 
-2/4
+4/4
 
 Implementar busca semântica
 
@@ -259,7 +256,7 @@ Implementar pipeline de respostas
 
 **Sprint 04 — Atendimento Web**
 
-1/4
+2/4
 
 Construir interface mobile-first
 
@@ -283,7 +280,7 @@ Reutilizar pipeline RAG
 
 **Sprint 06 — Segurança e qualidade**
 
-0/5
+1/5
 
 Implementar guardrails
 
