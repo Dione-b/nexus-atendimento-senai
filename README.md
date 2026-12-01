@@ -214,9 +214,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **60%**
+# **64%**
 
-15 de 25 tarefas
+16 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -280,7 +280,7 @@ Reutilizar pipeline RAG
 
 **Sprint 06 — Segurança e qualidade**
 
-1/5
+2/5
 
 Implementar guardrails
 
