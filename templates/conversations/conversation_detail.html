@@ -1,20 +1,38 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block content %}
 <div class="container">
   <h1>Conversa #{{ conversa.pk }}</h1>
   <a href="{% url 'conversations:conversation_list' %}">← Voltar</a>
 
-  <div id="mensagens">
+  <button type="button" class="botao-secundario botao--sm chat-atualizar"
+          hx-get="{% url 'conversations:message_list' conversa.pk %}"
+          hx-target="#mensagens" hx-swap="innerHTML">
+    Atualizar histórico
+  </button>
+
+  <div id="mensagens" class="chat-mensagens" aria-live="polite">
     {% include "conversations/partials/message_list.html" %}
   </div>
 
-  <form method="post" action="{% url 'conversations:message_send' conversa.pk %}"
+  {% include "conversations/partials/typing_indicator.html" %}
+  {% include "conversations/partials/send_error.html" %}
+
+  <form id="form-mensagem" class="chat-form" method="post"
+        action="{% url 'conversations:message_send' conversa.pk %}"
         hx-post="{% url 'conversations:message_send' conversa.pk %}"
-        hx-target="#mensagens" hx-swap="innerHTML">
+        hx-target="#mensagens" hx-swap="innerHTML"
+        hx-indicator="#digitando"
+        hx-disabled-elt="find button">
     {% csrf_token %}
-    <textarea name="content" rows="2" required></textarea>
-    <button type="submit">Enviar</button>
+    <label for="campo-mensagem" class="sr-only">Sua pergunta</label>
+    <textarea id="campo-mensagem" name="content" rows="2" required></textarea>
+    <button type="submit" class="botao">Enviar</button>
   </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/chat.js' %}"></script>
 {% endblock %}
