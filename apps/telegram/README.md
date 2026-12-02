@@ -56,7 +56,7 @@ Se o token estiver válido, o comando exibirá o nome e o `@username` do bot con
 - `models.py` — modelo `TelegramSession`, que vincula cada `chat_id` à `Conversation` ativa, controla inatividade e garante isolamento por usuário (RN05).
 - `sessions.py` — gerenciamento de sessões ativas, criação de usuário local do Telegram, encerramento por inatividade e recuperação do histórico recente.
 - `handlers.py` — tratamento de comandos (`/start`, `/novo`, `/historico`) e encaminhamento das perguntas ao pipeline RAG compartilhado (RN06).
-- `views.py` — endpoint `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token` antes de aceitar a atualização (issue #53).
+- `views.py` — endpoint `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token` (issue #53) e encaminha a atualização aceita para `handlers.handle_update` (issue #18).
 - `management/commands/run_telegram_bot.py` — comando Django para validar (`--check`), executar um lote (`--once`) ou rodar o polling contínuo.
 - `management/commands/telegram_webhook.py` — comando Django para registrar (`set`), consultar (`info`) e remover (`delete`) o webhook na API do Telegram (issue #53).
 

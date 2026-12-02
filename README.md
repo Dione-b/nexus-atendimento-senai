@@ -348,10 +348,10 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 - [x] Implementar conversas (issue #15)
 - [x] Exibir respostas e fontes (issue #16)
 
-**Sprint 05 — Telegram (2/4)**
+**Sprint 05 — Telegram (3/4)**
 
 - [x] Configurar bot (issue #17)
-- [ ] Implementar integração (issue #18)
+- [x] Implementar integração (issue #18)
 - [x] Gerenciar sessões (issue #19)
 - [ ] Reutilizar pipeline RAG (issue #20)
 
@@ -746,10 +746,11 @@ com qualquer provedor compatível:
 
 ### **16.5 Bot do Telegram**
 
-O bot é configurado (issue #17) e mantém sessões e contexto (issue #19,
-US06–US09). No modo polling ele já responde pelo **mesmo pipeline RAG** do chat
-Web (`pipeline.answer_question()`, RN06). A integração por webhook (issue #18)
-e a validação formal da RN06 no Telegram (issue #20) ainda estão abertas.
+O bot é configurado (issue #17), mantém sessões e contexto (issue #19,
+US06–US09) e recebe mensagens tanto por polling quanto por webhook
+(issue #18). Nos dois modos ele responde pelo **mesmo pipeline RAG** do chat
+Web (`pipeline.answer_question()`, RN06). A validação formal da RN06 no
+Telegram (issue #20) ainda está aberta.
 
 **O guia completo de criação e validação do bot está em
 [`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
@@ -771,7 +772,7 @@ O `api.telegram.org` precisa de uma URL pública para entregar as mensagens. Em 
 3. `docker compose --profile tooling up -d db ngrok` — sobe banco + túnel ngrok. O perfil padrão (`docker compose up -d`) não inclui o ngrok: CI e produção não são afetados. (Para subir tudo de uma vez: `docker compose --profile tooling up -d --build` e pule o passo 4 — nesse caso não use `runserver`, pois o container `web` já ocupa a porta 8000.)
 4. `python manage.py runserver` — o túnel encaminha para a porta 8000 da máquina local.
 5. `python manage.py telegram_webhook set` — registra o webhook (`setWebhook`) com a URL do túnel (ou `TELEGRAM_WEBHOOK_URL`) e o `secret_token`.
-6. Envie uma mensagem ao bot: ela chega em `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token` e responde 200 (o processamento pelo RAG é a issue #18).
+6. Envie uma mensagem ao bot: ela chega em `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token`, encaminha a atualização para os handlers (issue #18) e responde 200 — a pergunta processada pelo RAG volta ao chat via `sendMessage`.
 7. `python manage.py telegram_webhook info` mostra o status (`getWebhookInfo`); `python manage.py telegram_webhook delete` remove o webhook.
 
 A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina local), usada pelo comando para descobrir a URL efêmera do túnel. `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` e `NGROK_AUTHTOKEN` vivem apenas no `.env` (RNF Portabilidade e Privacidade).

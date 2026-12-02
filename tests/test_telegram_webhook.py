@@ -5,13 +5,19 @@ o comando conversa com a API do Telegram por meio de mocks.
 """
 
 import io
+import json
 from unittest.mock import MagicMock, patch
 
 import requests
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+
+from apps.accounts.models import User
+from apps.conversations.models import Conversation
+from apps.rag.pipeline import PipelineResult
+from apps.telegram import client
 
 URL_WEBHOOK = reverse("telegram_webhook")
 TOKEN = "123456:ABC-token-de-teste"
@@ -142,3 +148,142 @@ class TelegramWebhookCommandTests(SimpleTestCase):
         saida = self._run("delete")
         api.assert_called_once_with("deleteWebhook")
         self.assertIn("removido", saida)
+
+
+@override_settings(TELEGRAM_WEBHOOK_SECRET=SEGREDO)
+class WebhookProcessamentoTests(SimpleTestCase):
+    """Issue #18: o webhook encaminha a atualização aceita para os handlers."""
+
+    def _post(self, body, secret=SEGREDO):
+        cabecalhos = {HEADER: secret} if secret is not None else {}
+        return self.client.post(
+            URL_WEBHOOK, data=body, content_type="application/json", **cabecalhos
+        )
+
+    @patch("apps.telegram.views.handlers.handle_update")
+    def test_atualizacao_valida_e_encaminhada_para_os_handlers(self, handle):
+        corpo = json.dumps(
+            {
+                "update_id": 42,
+                "message": {
+                    "message_id": 1,
+                    "chat": {"id": 555, "type": "private"},
+                    "from": {"id": 555, "first_name": "Maria"},
+                    "text": "Qual o prazo de devolucao?",
+                },
+            }
+        ).encode("utf-8")
+
+        resposta = self._post(corpo)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"ok": True})
+        handle.assert_called_once()
+        update_encaminhado = handle.call_args.args[0]
+        self.assertEqual(update_encaminhado["update_id"], 42)
+        self.assertEqual(
+            update_encaminhado["message"]["text"], "Qual o prazo de devolucao?"
+        )
+
+    @patch("apps.telegram.views.handlers.handle_update")
+    def test_erro_no_processamento_e_logado_sem_quebrar_o_processo(self, handle):
+        """RNF Confiabilidade: falha vira log e o Telegram recebe 200."""
+        handle.side_effect = RuntimeError("falha interna")
+
+        with self.assertLogs("apps.telegram.views", level="ERROR") as logs:
+            resposta = self._post(b'{"update_id": 7}')
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"ok": True})
+        self.assertTrue(
+            any("falha ao processar" in linha.lower() for linha in logs.output)
+        )
+
+    @patch("apps.telegram.views.handlers.handle_update")
+    def test_handler_nao_e_chamado_quando_o_segredo_e_invalido(self, handle):
+        resposta = self._post(b'{"update_id": 8}', secret="errado")
+
+        self.assertEqual(resposta.status_code, 403)
+        handle.assert_not_called()
+
+    @patch("apps.telegram.views.handlers.handle_update")
+    def test_handler_nao_e_chamado_sem_segredo_configurado(self, handle):
+        with override_settings(TELEGRAM_WEBHOOK_SECRET=""):
+            resposta = self._post(b'{"update_id": 9}')
+
+        self.assertEqual(resposta.status_code, 500)
+        handle.assert_not_called()
+
+
+@override_settings(TELEGRAM_WEBHOOK_SECRET=SEGREDO, TELEGRAM_BOT_TOKEN=TOKEN)
+class WebhookIntegracaoTests(TestCase):
+    """RN06: a pergunta chega pelo webhook, passa pelo pipeline e volta ao chat."""
+
+    def _post(self, payload):
+        return self.client.post(
+            URL_WEBHOOK,
+            data=json.dumps(payload).encode("utf-8"),
+            content_type="application/json",
+            **{HEADER: SEGREDO},
+        )
+
+    @patch("apps.telegram.handlers.client.send_message")
+    @patch("apps.telegram.handlers.pipeline.answer_question")
+    def test_pergunta_processada_pelo_mesmo_pipeline_rag(self, answer, send):
+        answer.return_value = PipelineResult(
+            text="Voce pode devolver em ate 30 dias. [Fonte 1]",
+            sources=[],
+            insufficient=False,
+            fallback=False,
+        )
+        payload = {
+            "update_id": 99,
+            "message": {
+                "message_id": 5,
+                "chat": {"id": 4321, "type": "private"},
+                "from": {"id": 4321, "first_name": "Maria", "is_bot": False},
+                "text": "Qual o prazo de devolucao?",
+            },
+        }
+
+        resposta = self._post(payload)
+
+        self.assertEqual(resposta.status_code, 200)
+        # Mapeamento chat.id -> usuário sintético e conversa do canal (RN05).
+        usuario = User.objects.get(username="telegram_4321")
+        self.assertEqual(usuario.role, User.Role.CLIENTE)
+        # Mesma função única do pipeline usada pela Web (RN06).
+        answer.assert_called_once()
+        pergunta, conversa = answer.call_args.args
+        self.assertEqual(pergunta, "Qual o prazo de devolucao?")
+        self.assertEqual(conversa.channel, Conversation.Channel.TELEGRAM)
+        self.assertEqual(conversa.user, usuario)
+        # Resposta devolvida ao chat do Telegram via sendMessage.
+        send.assert_called_once_with(
+            chat_id=4321,
+            text="Voce pode devolver em ate 30 dias. [Fonte 1]",
+        )
+
+    @patch("apps.telegram.handlers.client.send_message")
+    @patch("apps.telegram.handlers.pipeline.answer_question")
+    def test_falha_na_api_do_telegram_nao_derruba_o_processo(self, answer, send):
+        """RNF Confiabilidade: erro do sendMessage é logado e o Telegram recebe 200."""
+        answer.return_value = PipelineResult(
+            text="Resposta", sources=[], insufficient=False, fallback=False
+        )
+        send.side_effect = client.TelegramAPIError("Falha na API do Telegram")
+
+        with self.assertLogs("apps.telegram.views", level="ERROR"):
+            resposta = self._post(
+                {
+                    "update_id": 100,
+                    "message": {
+                        "chat": {"id": 4321, "type": "private"},
+                        "from": {"id": 4321, "first_name": "Maria"},
+                        "text": "Outra pergunta",
+                    },
+                }
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"ok": True})
