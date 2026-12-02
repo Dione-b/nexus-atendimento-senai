@@ -28,7 +28,9 @@ class VariaveisDeAmbienteTests(SimpleTestCase):
     """A tabela do README deve cobrir todas as variáveis do `.env.example`."""
 
     def test_readme_declara_todas_as_variaveis(self):
-        faltando = variaveis_do_env_example() - set(re.findall(r"[A-Z][A-Z0-9_]{3,}", README.read_text(encoding="utf-8")))
+        texto = README.read_text(encoding="utf-8")
+        citadas = set(re.findall(r"[A-Z][A-Z0-9_]{3,}", texto))
+        faltando = variaveis_do_env_example() - citadas
         self.assertFalse(
             faltando,
             f"Variáveis do .env.example ausentes no README: {sorted(faltando)}",
@@ -49,7 +51,13 @@ class ReferenciasDoReadmeTests(SimpleTestCase):
     """As referências cruzadas do README apontam para arquivos que existem."""
 
     def test_arquivos_citados_existem(self):
-        for caminho in ("docs/decisoes.md", ".env.example", "docker-compose.yml", "requirements.txt"):
+        caminhos = (
+            "docs/decisoes.md",
+            ".env.example",
+            "docker-compose.yml",
+            "requirements.txt",
+        )
+        for caminho in caminhos:
             with self.subTest(caminho=caminho):
                 self.assertTrue((RAIZ / caminho).exists(), f"{caminho} não existe")
 
@@ -63,7 +71,13 @@ class ReferenciasDoReadmeTests(SimpleTestCase):
 
     def test_secao_de_execucao_existe(self):
         texto = README.read_text(encoding="utf-8")
-        for marcador in ("16. Execução e configuração", "docker compose up", "migrate", "runserver"):
+        marcadores = (
+            "16. Execução e configuração",
+            "docker compose up",
+            "migrate",
+            "runserver",
+        )
+        for marcador in marcadores:
             with self.subTest(marcador=marcador):
                 self.assertIn(marcador, texto)
 

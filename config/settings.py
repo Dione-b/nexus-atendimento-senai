@@ -57,6 +57,23 @@ DEBUG = env_bool("DJANGO_DEBUG", True)
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
+# Origens confiáveis para o CSRF quando o app roda atrás de HTTPS/proxy
+# (ex.: https://nexus.exemplo.com). Separadas por vírgula.
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
+
+# Produção (issue #29): nunca sobe com a chave insegura e usa cookies
+# seguros. Atrás de um proxy HTTPS, o cabeçalho X-Forwarded-Proto informa
+# ao Django que a requisição original era segura.
+if not DEBUG:
+    if SECRET_KEY.startswith("django-insecure"):
+        raise ImproperlyConfigured(
+            "Defina DJANGO_SECRET_KEY com uma chave própria quando DJANGO_DEBUG=False."
+        )
+    SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", True)
+    CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", True)
+    if env_bool("DJANGO_BEHIND_HTTPS_PROXY", True):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # ---------------------------------------------------------------------
 # Aplicativos instalados (apps internos do monólito modular)
 # ---------------------------------------------------------------------
@@ -81,6 +98,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serve os arquivos estáticos também com DEBUG=False (issue #29).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -213,6 +232,42 @@ if RAG_CONTEXT_MAX_TOKENS < 1:
     )
 
 # ---------------------------------------------------------------------
+# Métricas de qualidade, custo e latência (issue #29 — RNF Observabilidade)
+# ---------------------------------------------------------------------
+# Preço do LLM em dólares por milhão de tokens, usado para estimar o custo
+# de cada resposta. Padrão: claude-haiku-5-5 (US$ 0,10 entrada / 0,50 saída).
+LLM_PRICE_INPUT_PER_MTOK = float(env("LLM_PRICE_INPUT_PER_MTOK", "0.10"))
+LLM_PRICE_OUTPUT_PER_MTOK = float(env("LLM_PRICE_OUTPUT_PER_MTOK", "0.50"))
+
+# Limites aceitáveis (decisão registrada no README, seção 15). O painel
+# /admin/metricas/ compara os valores medidos com estes limites.
+METRIC_LIMIT_TOTAL_P95_MS = int(env("METRIC_LIMIT_TOTAL_P95_MS", "8000"))
+METRIC_LIMIT_LLM_P95_MS = int(env("METRIC_LIMIT_LLM_P95_MS", "6000"))
+METRIC_LIMIT_RETRIEVAL_P95_MS = int(env("METRIC_LIMIT_RETRIEVAL_P95_MS", "500"))
+METRIC_LIMIT_ERROR_RATE = float(env("METRIC_LIMIT_ERROR_RATE", "0.05"))
+METRIC_LIMIT_COST_PER_ANSWER_USD = float(
+    env("METRIC_LIMIT_COST_PER_ANSWER_USD", "0.005")
+)
+METRIC_LIMIT_POSITIVE_FEEDBACK = float(env("METRIC_LIMIT_POSITIVE_FEEDBACK", "0.70"))
+
+if min(LLM_PRICE_INPUT_PER_MTOK, LLM_PRICE_OUTPUT_PER_MTOK) < 0:
+    raise ImproperlyConfigured("Os preços do LLM não podem ser negativos.")
+if min(
+    METRIC_LIMIT_TOTAL_P95_MS,
+    METRIC_LIMIT_LLM_P95_MS,
+    METRIC_LIMIT_RETRIEVAL_P95_MS,
+) < 1:
+    raise ImproperlyConfigured("Os limites de latência devem ser maiores que 0 ms.")
+for _nome, _valor in (
+    ("METRIC_LIMIT_ERROR_RATE", METRIC_LIMIT_ERROR_RATE),
+    ("METRIC_LIMIT_POSITIVE_FEEDBACK", METRIC_LIMIT_POSITIVE_FEEDBACK),
+):
+    if not 0 <= _valor <= 1:
+        raise ImproperlyConfigured(f"{_nome} deve estar entre 0 e 1 (valor lido: {_valor}).")
+if METRIC_LIMIT_COST_PER_ANSWER_USD < 0:
+    raise ImproperlyConfigured("METRIC_LIMIT_COST_PER_ANSWER_USD não pode ser negativo.")
+
+# ---------------------------------------------------------------------
 # Validação de senha
 # ---------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
@@ -244,6 +299,19 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# Whitenoise comprime e versiona os estáticos no `collectstatic` (issue #29).
+# Em desenvolvimento (DEBUG), o armazenamento simples dispensa o collectstatic.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
+    },
+}
 
 MEDIA_URL = "media/"
 # A pasta `documents/` (seção 9 do README) é a MEDIA_ROOT: é nela que os

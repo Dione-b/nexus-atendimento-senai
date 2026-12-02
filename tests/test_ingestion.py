@@ -8,12 +8,11 @@ import shutil
 import tempfile
 from unittest import mock
 
+import httpx2
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-
-import httpx2
 from openai import APIStatusError, AuthenticationError, RateLimitError
 
 from apps.accounts.models import User

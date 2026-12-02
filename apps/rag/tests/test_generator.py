@@ -80,7 +80,7 @@ class GeneratorTestCase(SimpleTestCase):
         return client
 
     def test_resposta_gerada_com_sucesso(self):
-        client = self._patch_client(_new_client_mock(_llm_response()))
+        self._patch_client(_new_client_mock(_llm_response()))
 
         result = generator.generate_answer(
             "Posso devolver um produto?", context=CONTEXT, history=HISTORY
@@ -266,9 +266,8 @@ class GeneratorTestCase(SimpleTestCase):
 
     def test_valores_do_env_example_sao_usados_pelo_generator(self):
         """Simula o .env real: o prompt e o fallback do .env.example devem valer."""
-        from dotenv import dotenv_values
-
         from django.conf import settings
+        from dotenv import dotenv_values
 
         valores = {
             chave: valor
@@ -299,9 +298,8 @@ class SystemPromptTestCase(SimpleTestCase):
 
     def test_env_example_documenta_system_prompt_e_fallback(self):
         """O .env.example é a fonte das variáveis de configuração (RNF Portabilidade)."""
-        from dotenv import dotenv_values
-
         from django.conf import settings
+        from dotenv import dotenv_values
 
         env_example = settings.BASE_DIR / ".env.example"
         valores = dotenv_values(env_example)

@@ -418,12 +418,12 @@ Resumo das decisões registradas:
 | Indexação vetorial | Ingestão síncrona, índice HNSW, status do documento | #8 |
 | Construção do contexto | Orçamento de `RAG_CONTEXT_MAX_TOKENS` com tokens estimados | #10 |
 | Controle de acesso ao admin | `NexusAdminSite` aplicando a RN01 | #4, #26 |
+| Hospedagem e CI/CD | Imagem Docker genérica + GitHub Actions | #29 |
+| Métricas e limites de qualidade | `ResponseMetric` + painel `/admin/metricas/` | #29 |
 
 Ainda precisam ser definidos:
 
 - Autenticação dos clientes e identificação entre canais.
-- Infraestrutura de hospedagem.
-- Métricas e limites aceitáveis de qualidade, custo e latência.
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
 
@@ -485,6 +485,24 @@ Abra <http://127.0.0.1:8000>:
 | `/base-conhecimento/`      | upload e indexação de documentos (US10)            | administrador              |
 | `/conversas/`              | chat Web mobile-first (US01–US05)                 | cliente                    |
 
+**Subir tudo em Docker (issue #29):**
+
+```bash
+docker compose up -d --build     # banco + aplicação, aplica migrations e sobe o gunicorn
+docker compose up -d db          # só o banco (desenvolvimento local)
+```
+
+Com `--build` a aplicação fica em `http://127.0.0.1:8000` (`APP_PORT`) e o
+health check `GET /health/` responde `{"status": "ok"}` ou `503`, sem detalhes
+internos. Com `DJANGO_DEBUG=False` o servidor **recusa subir** com a chave
+secreta padrão.
+
+**CI (issue #29):** `.github/workflows/ci.yml` roda em todo push/PR —
+`ruff check .`, `manage.py check`, `makemigrations --check` e
+`manage.py test` contra um PostgreSQL + pgvector de serviço. Para rodar o
+mesmo linter localmente: `pip install -r requirements-dev.txt` e
+`ruff check .`.
+
 Após subir, cadastre um documento em `/base-conhecimento/` — ele é indexado
 automaticamente (seção 7) e já pode ser consultado no chat.
 
@@ -495,7 +513,7 @@ sobe e só o chat Web fica ativo.
 
 ### **16.3 Variáveis de ambiente**
 
-Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (42 no
+Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (56 no
 total — o arquivo e o código estão em sincronia). **Nenhuma outra é lida.**
 Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 (RNF Portabilidade).
@@ -586,6 +604,39 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 | `TELEGRAM_WELCOME_MESSAGE` | vazio | mensagem de `/start`; vazio usa o padrão do código |
 | `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade em minutos que encerra a sessão (issue #19) |
 | `TELEGRAM_HISTORY_MAX_MESSAGES` | `10` | mensagens exibidas pelo comando `/historico` |
+
+**Segurança em produção (issue #29)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | vazio | origens confiáveis para CSRF (ex.: `https://nexus.exemplo.com`), separadas por vírgula |
+| `DJANGO_SECURE_COOKIES` | `True` | com `DJANGO_DEBUG=False`: cookies só por HTTPS e confiança no `X-Forwarded-Proto`. Use `False` para testar sem HTTPS |
+| `DJANGO_BEHIND_HTTPS_PROXY` | `True` | confia no cabeçalho do proxy reverso HTTPS |
+
+**Hospedagem — Docker (issue #29)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `APP_PORT` | `8000` | porta publicada pelo `docker compose` |
+| `GUNICORN_WORKERS` | `2` | número de workers do gunicorn |
+| `GUNICORN_TIMEOUT` | `120` | segundos; precisa ser maior que `LLM_TIMEOUT × (LLM_MAX_RETRIES + 1)` |
+
+**Métricas de qualidade, custo e latência (issue #29)**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `LLM_PRICE_INPUT_PER_MTOK` | `0.10` | custo do LLM em US$ por milhão de tokens de entrada; ajuste ao trocar `ANTHROPIC_MODEL` |
+| `LLM_PRICE_OUTPUT_PER_MTOK` | `0.50` | idem, para tokens de saída |
+| `METRIC_LIMIT_TOTAL_P95_MS` | `8000` | limite de latência total (p95) |
+| `METRIC_LIMIT_LLM_P95_MS` | `6000` | limite de latência do LLM (p95) |
+| `METRIC_LIMIT_RETRIEVAL_P95_MS` | `500` | limite de latência da busca vetorial (p95) |
+| `METRIC_LIMIT_ERROR_RATE` | `0.05` | taxa de erro aceitável (fração: `0.05` = 5%) |
+| `METRIC_LIMIT_POSITIVE_FEEDBACK` | `0.70` | fração mínima de avaliações positivas (nota ≥ 4) |
+| `METRIC_LIMIT_COST_PER_ANSWER_USD` | `0.005` | custo máximo por resposta, em dólares |
+
+Esses limites aparecem no painel **`/admin/metricas/`** (somente
+administradores, RN01), que compara os indicadores das últimas 24 horas, 7 ou
+30 dias contra cada um deles.
 
 ### **16.4 Provedores de LLM e embeddings**
 

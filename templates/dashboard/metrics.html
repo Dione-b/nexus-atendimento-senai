@@ -1,0 +1,77 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+  Painel de métricas (issue #29 — US22, US23, RNF Observabilidade).
+  Sem JavaScript: o período é escolhido por links (?dias=).
+{% endcomment %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .metrics-periods { margin: 0 0 1rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+  .metrics-periods a { padding: .25rem .75rem; border: 1px solid var(--hairline-color); border-radius: 4px; }
+  .metrics-periods a.active { font-weight: bold; background: var(--selected-bg); }
+  .metrics-table { width: 100%; max-width: 48rem; margin-bottom: 1.5rem; }
+  .metrics-ok { color: var(--message-success-bg, #3c763d); font-weight: bold; }
+  .metrics-fail { color: var(--error-fg, #ba2121); font-weight: bold; }
+  .metrics-cards { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+  .metrics-cards div { border: 1px solid var(--hairline-color); border-radius: 4px; padding: .75rem 1rem; min-width: 9rem; }
+  .metrics-cards strong { display: block; font-size: 1.4rem; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Início</a> &rsaquo; Métricas
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <nav class="metrics-periods" aria-label="Período">
+    {% for dias in periods %}
+      <a href="?dias={{ dias }}" {% if dias == summary.days %}class="active" aria-current="page"{% endif %}>
+        {% if dias == 1 %}Últimas 24 horas{% else %}Últimos {{ dias }} dias{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+
+  <div class="metrics-cards">
+    <div><strong>{{ summary.responses }}</strong> respostas</div>
+    <div><strong>{{ summary.feedbacks }}</strong> avaliações</div>
+    <div><strong>{{ summary.guardrail_events }}</strong> eventos de guardrail</div>
+    <div><strong>US$ {{ summary.total_cost|floatformat:4 }}</strong> custo estimado</div>
+  </div>
+
+  <h2>Indicadores e limites</h2>
+  <table class="metrics-table">
+    <thead>
+      <tr><th>Indicador</th><th>Medido</th><th>Limite</th><th>Situação</th></tr>
+    </thead>
+    <tbody>
+      {% for item in summary.indicators %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.value_display }}</td>
+          <td>{{ item.limit_display }}</td>
+          <td>
+            {% if item.ok is None %}Sem dados
+            {% elif item.ok %}<span class="metrics-ok">Dentro do limite</span>
+            {% else %}<span class="metrics-fail">Fora do limite</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Respostas por resultado</h2>
+  <table class="metrics-table">
+    <tbody>
+      {% for label, total in summary.outcomes %}
+        <tr><td>{{ label }}</td><td>{{ total }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p><a href="{% url 'admin:monitoring_responsemetric_changelist' %}">Ver as métricas de cada resposta</a></p>
+</div>
+{% endblock %}

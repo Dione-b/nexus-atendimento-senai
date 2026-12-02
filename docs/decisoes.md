@@ -109,7 +109,7 @@ cortado.
 - A variável `LLM_CONTEXT_MAX_CHARS` foi substituída por
   `RAG_CONTEXT_MAX_TOKENS`.
 
-### 1.8 Painel administrativo e controle de acesso — issues #4 e #26
+### 1.8 Controle de acesso ao admin — issues #4 e #26
 
 O `/admin/` é servido pelo `NexusAdminSite` (`apps/accounts/admin_site.py`),
 que aplica a **RN01** em `has_permission`: só superusuário ou usuário com
@@ -118,6 +118,54 @@ papel `administrador` entra. O Django Admin padrão liberaria qualquer
 `User.save()` mantém `is_staff=True` para administradores porque o
 formulário de login do admin exige o campo.
 
+### 1.9 Hospedagem e CI/CD — issue #29
+
+A aplicação é distribuída como **imagem Docker genérica** (`Dockerfile`:
+Python 3.11, usuário sem privilégios, gunicorn e estáticos servidos pelo
+whitenoise), sem amarrar o projeto a um provedor: a mesma imagem roda em
+qualquer VPS ou serviço de containers que ofereça PostgreSQL com pgvector.
+Toda a configuração vem de variáveis de ambiente (RNF Portabilidade,
+`.env.example`). Com `DJANGO_DEBUG=False` o servidor recusa subir com a
+chave secreta padrão e usa cookies seguros atrás de proxy HTTPS.
+
+O `docker-compose.yml` sobe o banco e a aplicação:
+
+- só o banco (desenvolvimento local): `docker compose up -d db`;
+- banco + aplicação: `docker compose up -d --build` (aplica as migrations e
+  sobe o gunicorn em `http://127.0.0.1:8000`);
+- health check: `GET /health/` responde `{"status": "ok"}` ou 503, sem
+  detalhes internos.
+
+A CI (`.github/workflows/ci.yml`, GitHub Actions) roda em todo push/PR:
+`ruff check .`, `manage.py check`, `makemigrations --check` e
+`manage.py test` com um PostgreSQL + pgvector de serviço. Em push na `master`,
+o job de deploy publica a imagem no GitHub Container Registry
+(`ghcr.io/<dono>/<repositório>:latest` e `:<sha>`). Localmente:
+`pip install -r requirements-dev.txt`, `ruff check .` e
+`python manage.py test` (com o banco no ar).
+
+Passo a passo de execução na seção 16 do `README.md`.
+
+### 1.10 Métricas e limites de qualidade, custo e latência — issue #29
+
+Cada resposta do pipeline (Web e Telegram, RN06) grava uma `ResponseMetric`
+(`apps/monitoring`) com resultado (respondida, conhecimento insuficiente,
+falha da LLM, bloqueada, falha na busca), latência da busca vetorial, do LLM
+e total, tokens e custo estimado (tokens × `LLM_PRICE_INPUT_PER_MTOK` /
+`LLM_PRICE_OUTPUT_PER_MTOK`, padrão US$ 0,10/0,50 por milhão do
+`claude-haiku-5-5`). O painel **`/admin/metricas/`** (somente administradores,
+RN01) mostra os indicadores das últimas 24 horas, 7 ou 30 dias contra os
+limites abaixo, configuráveis por variável de ambiente:
+
+| Indicador                               | Limite aceitável | Variável                           |
+| --------------------------------------- | ---------------- | ---------------------------------- |
+| Latência total (p95)                    | ≤ 8 s            | `METRIC_LIMIT_TOTAL_P95_MS`        |
+| Latência do LLM (p95)                   | ≤ 6 s            | `METRIC_LIMIT_LLM_P95_MS`          |
+| Latência da busca vetorial (p95)        | ≤ 500 ms         | `METRIC_LIMIT_RETRIEVAL_P95_MS`    |
+| Taxa de erro (falha da LLM ou da busca) | ≤ 5%             | `METRIC_LIMIT_ERROR_RATE`          |
+| Custo médio por resposta                | ≤ US$ 0,005      | `METRIC_LIMIT_COST_PER_ANSWER_USD` |
+| Avaliações positivas (nota ≥ 4)         | ≥ 70%            | `METRIC_LIMIT_POSITIVE_FEEDBACK`   |
+
 ---
 
 ## 2. Decisões pendentes
@@ -125,11 +173,12 @@ formulário de login do admin exige o campo.
 | # | Decisão | O que falta definir | Issue |
 | --- | --- | --- | --- |
 | 1 | Autenticação dos clientes e identificação entre canais | como o mesmo cliente é reconhecido entre Web e Telegram (RN05) | #27 |
-| 2 | Infraestrutura de hospedagem | ambiente de produção, CI/CD e variáveis de produção | #29 |
-| 3 | Métricas e limites de qualidade, custo e latência | metas de SLA, custo por atendimento e critérios de aceitação do RAG | #29 |
 
-Enquanto não forem decididas, o projeto roda em desenvolvimento local com os
-padrões do `.env.example`.
+> A infraestrutura de hospedagem e as métricas de qualidade, custo e latência
+> **foram decididas na issue #29** e saíram desta lista (itens 1.9 e 1.10).
+
+Enquanto não for decidida, a única pendência roda em desenvolvimento local com
+os padrões do `.env.example`.
 
 ---
 

@@ -1,10 +1,18 @@
-"""Views do app monitoring (painel administrativo, métricas e falhas — US20, US21, US22).
+"""Views do app monitoring.
 
-Todas as views exigem o papel ``administrador`` (RN01).
+- Painel administrativo, métricas e falhas (US20, US21, US22 — issues #26
+  e #23): exigem o papel ``administrador`` (RN01).
+- Painel de métricas de qualidade, custo e latência e health check do
+  container (issue #29 — RNF Observabilidade).
 """
 
+import logging
+
+from django.db import connection
 from django.db.models import Avg, Count
+from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_GET
 
 from apps.accounts.models import User
 from apps.accounts.permissions import administrador_required
@@ -12,7 +20,55 @@ from apps.conversations.models import Conversation, Message
 from apps.feedback.models import Feedback
 from apps.knowledge.models import Document
 
+from .metrics import summarize
 from .models import ProcessingEvent, ResponseMetric
+
+logger = logging.getLogger("apps.monitoring")
+
+# Períodos aceitos no painel (dias). Qualquer outro valor cai no padrão.
+PERIODS = (1, 7, 30)
+DEFAULT_PERIOD = 7
+
+
+def dashboard(request):
+    """Painel de métricas no admin.
+
+    A rota é registrada pelo NexusAdminSite com `admin_view`, então só
+    administradores chegam aqui (RN01).
+    """
+    try:
+        dias = int(request.GET.get("dias", DEFAULT_PERIOD))
+    except (TypeError, ValueError):
+        dias = DEFAULT_PERIOD
+    if dias not in PERIODS:
+        dias = DEFAULT_PERIOD
+
+    from apps.accounts.admin_site import nexus_admin_site
+
+    context = {
+        # Contexto padrão do admin (cabeçalho, menu lateral, usuário).
+        **nexus_admin_site.each_context(request),
+        "title": "Métricas de qualidade, custo e latência",
+        "summary": summarize(dias),
+        "periods": PERIODS,
+    }
+    return render(request, "dashboard/metrics.html", context)
+
+
+@require_GET
+def health(request):
+    """Health check do container: confirma que o banco responde.
+
+    Não expõe detalhes internos (RN08): só o estado geral.
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        logger.exception("health_check_falhou")
+        return JsonResponse({"status": "error"}, status=503)
+    return JsonResponse({"status": "ok"})
+
 
 LIMITE_ATENDIMENTOS_RECENTES = 10
 LIMITE_FALHAS_RECENTES = 100
