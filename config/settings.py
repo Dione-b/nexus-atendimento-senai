@@ -340,6 +340,12 @@ TELEGRAM_WELCOME_MESSAGE = env("TELEGRAM_WELCOME_MESSAGE", "")
 TELEGRAM_SESSION_TIMEOUT_MINUTES = int(env("TELEGRAM_SESSION_TIMEOUT_MINUTES", "30"))
 # Quantidade máxima de mensagens recentes exibidas pelo comando /historico (issue #19).
 TELEGRAM_HISTORY_MAX_MESSAGES = int(env("TELEGRAM_HISTORY_MAX_MESSAGES", "10"))
+# Segredo compartilhado com o Telegram (secret_token do setWebhook). Validado
+# no endpoint como cabeçalho X-Telegram-Bot-Api-Secret-Token (issue #53).
+TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", "")
+# URL pública do webhook. Vazia = o comando telegram_webhook descobre a URL do
+# túnel ngrok pela API local (porta 4040) — issue #53.
+TELEGRAM_WEBHOOK_URL = env("TELEGRAM_WEBHOOK_URL", "")
 
 if TELEGRAM_TIMEOUT < 1:
     raise ImproperlyConfigured(

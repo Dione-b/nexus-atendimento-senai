@@ -40,7 +40,7 @@ Adotados para simplificar o desenvolvimento do MVP:
 
 Implementação: `apps/rag/generator.py` (issue #11).
 
-### 1.3 Modelo de embeddings — issues #7 e #9
+### 1.3 Modelo de embeddings — issues #7, #9 e #28
 
 API de embeddings **compatível com OpenAI** (`EMBEDDING_BASE_URL`), o que
 permite trocar de provedor mexendo apenas na `.env` (RNF Portabilidade).
@@ -49,8 +49,12 @@ permite trocar de provedor mexendo apenas na `.env` (RNF Portabilidade).
   modelo `openai/text-embedding-3-small`, autenticação por `EMBEDDING_API_KEY`.
 - **Provedor alternativo já contemplado:** Ollama local
   (`http://127.0.0.1:11434/v1`, `nomic-embed-text`, sem chave e sem custo).
-- **Dimensão:** `EMBEDDING_DIMENSIONS=768`. A migration `knowledge.0005`
-  ajustou a coluna `Chunk.embedding` para `vector(768)`.
+- **Dimensão:** `EMBEDDING_DIMENSIONS=768`. O `text-embedding-3-small` tem
+  1536 dimensões por padrão e aceita redução; a migration `knowledge.0005`
+  ajustou a coluna `Chunk.embedding` para `vector(768)`. Como a dimensão
+  continua 768, trocar de provedor **não exige nova migration**.
+- **Padrão do código:** se `EMBEDDING_BASE_URL` e `EMBEDDING_MODEL` forem
+  omitidas da `.env`, `config/settings.py` usa o Ollama local.
 
 **Atenção ao trocar de modelo ou de provedor:** vetores já gerados passam a
 viver em espaço vetorial diferente e precisam ser **reindexados** antes de a
@@ -86,9 +90,13 @@ alimentam as respostas do RAG e **delimitam o escopo dos guardrails**
 - A troca do arquivo no admin remove os chunks antigos e reindexa (RN07).
 - Transições de status do documento: `pendente → indexando → indexado | erro`.
   O motivo da falha fica em `error_message` e no log.
+- Só chunks de documentos `indexado` participam da busca
+  (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07).
 - Índice **HNSW** (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores
   de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura
-  sequencial) para ~3 ms.
+  sequencial) para ~3 ms. A medição foi feita antes da redução para 768
+  dimensões (item 1.3); com vetores menores o índice tende a ser ainda mais
+  rápido, mas o número não foi medido de novo.
 
 Implementação: `apps/knowledge/models.py` (`Chunk.Meta.indexes`).
 

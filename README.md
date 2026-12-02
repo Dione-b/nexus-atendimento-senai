@@ -1,7 +1,7 @@
 # **Storybook do projeto — Atendimento Inteligente com RAG**
 
 > **Novo no projeto?** Comece pelo **§16 — Execução e configuração**:
-> requisitos, `docker compose up`, `migrate`, `runserver` e a tabela completa
+> requisitos, `docker compose up -d db`, `migrate`, `runserver` e a tabela completa
 > de variáveis de ambiente. As decisões arquiteturais (antes na seção 15)
 > estão arquivadas em [`docs/decisoes.md`](docs/decisoes.md).
 
@@ -166,7 +166,7 @@ Ponto único de entrada de uma pergunta: `pipeline.answer_question()`, em
 | 5   | Geração                        | o LLM recebe o contexto em `<contexto>` com o texto escapado (RN10) e a exigência de citar `[Fonte N]` (RN03, issue #11) |
 | 6   | Guardrails de saída            | chaves, senhas, CPF e caminhos internos são removidos antes de chegar ao cliente (RN08)                                |
 | 7   | Auditoria                      | grava a `Message` e um `Retrieval` por trecho enviado, com a similaridade (RN09)                                       |
-| 8   | Falha do provedor              | devolve `LLM_FALLBACK_MESSAGE` sem expor dados internos (seção 13)                                                     |
+| 8   | Falha do provedor              | devolve a mensagem de falha sem expor dados internos (seção 13): `LLM_FALLBACK_MESSAGE` quando o LLM falha e a mensagem padrão do código quando a busca/embeddings falham |
 
 As tentativas bloqueadas e as remoções feitas na saída ficam registradas em
 `apps.monitoring.models.GuardrailEvent`, consultável pelo administrador (US24).
@@ -263,9 +263,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **68%**
+# **80%**
 
-17 de 25 tarefas
+20 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -305,7 +305,7 @@ Implementar pipeline de respostas
 
 **Sprint 04 — Atendimento Web**
 
-2/4
+3/4
 
 Construir interface mobile-first
 
@@ -317,7 +317,7 @@ Exibir respostas e fontes
 
 **Sprint 05 — Telegram**
 
-0/4
+2/4
 
 Configurar bot
 
@@ -358,6 +358,43 @@ O projeto será considerado funcional quando atender aos seguintes cenários:
 | Prompt Injection                   | Tentativa de manipulação bloqueada ou neutralizada     |
 | Falha da LLM                       | Erro tratado sem exposição de dados internos           |
 | Histórico                          | Mensagens persistidas e isoladas por usuário           |
+
+### Cobertura dos cenários (issue #24)
+
+| Cenário da seção 13 | Testes |
+| --- | --- |
+| Cadastro de documento | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_ingestion.py`, `tests/test_knowledge_upload.py` |
+| Pergunta com informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::RespostaComInformacaoTests` |
+| Pergunta sem informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::SemInformacaoTests` |
+| Atendimento Web | `tests/test_mvp.py::EquivalenciaCanaisTests`, `apps/conversations/tests/test_conversations.py` |
+| Atendimento Telegram | `tests/test_mvp.py::EquivalenciaCanaisTests`, `tests/test_telegram_bot.py`, `tests/test_telegram_sessions.py` |
+| Exclusão de documento | `tests/test_ingestion.py::SearchableChunksTests::test_documento_excluido_sai_da_busca` |
+| Prompt Injection | `tests/test_guardrails.py` |
+| Falha da LLM | `tests/test_mvp.py::FalhaLLMTests`, `apps/rag/tests/test_generator.py` |
+| Histórico | `apps/conversations/tests/test_conversations.py` (isolamento por usuário, RN05) |
+
+### Como executar a suíte de testes
+
+```bash
+# 1) dependências (inclui ruff para o lint)
+pip install -r requirements-dev.txt
+
+# 2) banco PostgreSQL + pgvector (só o serviço db)
+docker compose up -d db
+
+# 3) suíte completa (234+ testes)
+python manage.py test
+
+# apenas os testes de integração do MVP
+python manage.py test tests.test_mvp
+
+# lint usado na CI
+ruff check .
+```
+
+As APIs externas (embeddings e LLM) são mockadas nos testes: a suíte roda
+sem chave nem rede. A CI (`.github/workflows/ci.yml`) executa os mesmos
+comandos em todo push/PR.
 
 ## **14. Escopo do MVP**
 
@@ -430,19 +467,20 @@ A proposta é manter o projeto suficientemente completo para exercitar desenvolv
 ## **16. Execução e configuração**
 
 Guia destinado a quem vai rodar o projeto pela primeira vez. Seguindo esta
-seção em ordem, o projeto sobe sem nenhum passo manual adicional
-(critério de aceitação da issue #25).
+seção em ordem, o projeto sobe sem nenhum passo manual além de preencher as
+chaves de API na `.env` (critério de aceitação da issue #25).
 
 ### **16.1 Requisitos**
 
-| Requisito                | Versão mínima | Por que é necessário                                                     |
-| ------------------------ | ------------- | ------------------------------------------------------------------------- |
-| Python                   | 3.12           | execução da aplicação e das migrations                                    |
-| pip                      | —              | instalação de `requirements.txt`                                          |
-| Git                      | —              | obter o código                                                            |
-| Docker com Docker Compose | 2             | sobe o PostgreSQL + pgvector (`docker-compose.yml`)                        |
-| Chave da Anthropic       | —              | geração de respostas (`ANTHROPIC_API_KEY`)                                |
-| Chave do OpenRouter       | —              | geração de embeddings (`EMBEDDING_API_KEY`)                               |
+| Requisito                 | Versão mínima | Por que é necessário                                                    |
+| ------------------------- | ------------- | ----------------------------------------------------------------------- |
+| Python                    | 3.11          | execução da aplicação (mesma versão do `Dockerfile` e da CI)            |
+| pip                       | —             | instalação de `requirements.txt`                                        |
+| Git                       | —             | obter o código                                                          |
+| Docker com Docker Compose | 2             | sobe o PostgreSQL + pgvector (`docker-compose.yml`)                     |
+| Chave da Anthropic        | —             | geração de respostas (`ANTHROPIC_API_KEY`)                              |
+| Chave do OpenRouter       | —             | geração de embeddings (`EMBEDDING_API_KEY`)                             |
+| Conta ngrok               | —             | opcional — apenas para o webhook do Telegram em desenvolvimento (16.5) |
 
 > O PostgreSQL é **obrigatório**: as migrations criam a extensão `pgvector` e o
 > índice HNSW, que não existem em outros bancos. Não é possível rodar o projeto
@@ -457,15 +495,15 @@ cd nexus-projeto-final-senai
 
 # 2. Ambiente virtual e dependências
 python -m venv .venv
-.venv\Scripts\activate          # Windows — no Linux/macOS: source .venv/bin/activate
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # 3. Configuração por variáveis de ambiente (nunca versionada)
-copy .env.example .env          # Linux/macOS: cp .env.example .env
-#    edite .env: ANTHROPIC_API_KEY e EMBEDDING_API_KEY são as duas obrigatórias
+cp .env.example .env            # Windows: copy .env.example .env
+#    edite .env: preencha ANTHROPIC_API_KEY e EMBEDDING_API_KEY
 
-# 4. Banco de dados (PostgreSQL + pgvector)
-docker compose up -d
+# 4. Banco de dados (somente o serviço db — PostgreSQL + pgvector)
+docker compose up -d db
 docker compose ps               # aguarde "healthy" no serviço db
 
 # 5. Estrutura do banco e usuário administrador
@@ -476,14 +514,26 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
+> Use `docker compose up -d db`, e não `docker compose up -d`: sem o nome do
+> serviço o compose também sobe o container `web` (gunicorn na porta 8000) e o
+> `runserver` do passo 6 falha com a porta ocupada.
+
+Sem as chaves de API o sistema sobe, mas as perguntas devolvem a mensagem de
+falha (`LLM_FALLBACK_MESSAGE`) e os uploads terminam com status `erro`.
+
 Abra <http://127.0.0.1:8000>:
 
-| URL                        | O que é                                            | Acesso                     |
-| -------------------------- | -------------------------------------------------- | -------------------------- |
-| `/admin/`                  | Django Admin (7 modelos, RN01)                     | administrador              |
-| `/painel/`                 | painel administrativo: atendimentos e usuários (US20, US21, US25) | administrador |
-| `/base-conhecimento/`      | upload e indexação de documentos (US10)            | administrador              |
-| `/conversas/`              | chat Web mobile-first (US01–US05)                 | cliente                    |
+| URL                    | O que é                                                    | Acesso        |
+| ---------------------- | ---------------------------------------------------------- | ------------- |
+| `/admin/`              | Django Admin (10 modelos, RN01)                            | administrador |
+| `/admin/metricas/`     | painel de métricas de qualidade, custo e latência          | administrador |
+| `/painel/`             | painel administrativo: atendimentos (US20, US21)           | administrador |
+| `/painel/usuarios/`    | gestão de usuários e permissões (US25)                     | administrador |
+| `/base-conhecimento/`  | upload e indexação de documentos (US10)                    | administrador |
+| `/conversas/`          | chat Web mobile-first (US01–US04)                          | cliente       |
+| `/feedback/`           | avaliação das respostas (US05)                             | cliente       |
+| `/health/`             | health check: `{"status": "ok"}` ou `503`, sem detalhes    | público       |
+| `/telegram/webhook/`   | entrada do webhook do Telegram (16.5)                      | api.telegram.org, com `secret_token` |
 
 **Subir tudo em Docker (issue #29):**
 
@@ -494,29 +544,30 @@ docker compose up -d db          # só o banco (desenvolvimento local)
 
 Com `--build` a aplicação fica em `http://127.0.0.1:8000` (`APP_PORT`) e o
 health check `GET /health/` responde `{"status": "ok"}` ou `503`, sem detalhes
-internos. Com `DJANGO_DEBUG=False` o servidor **recusa subir** com a chave
-secreta padrão.
+internos. Nesse modo não use `runserver` — o container `web` já ocupa a porta
+8000. Com `DJANGO_DEBUG=False` o servidor **recusa subir** com a chave secreta
+padrão.
 
 **CI (issue #29):** `.github/workflows/ci.yml` roda em todo push/PR —
 `ruff check .`, `manage.py check`, `makemigrations --check` e
-`manage.py test` contra um PostgreSQL + pgvector de serviço. Para rodar o
-mesmo linter localmente: `pip install -r requirements-dev.txt` e
-`ruff check .`.
+`manage.py test` contra um PostgreSQL + pgvector de serviço. Detalhes da
+hospedagem em [`docs/decisoes.md`](docs/decisoes.md) (item 1.9).
 
 Após subir, cadastre um documento em `/base-conhecimento/` — ele é indexado
 automaticamente (seção 7) e já pode ser consultado no chat.
 
-**Canal Telegram (opcional):** preencha `TELEGRAM_BOT_TOKEN` na `.env`
-(sigas [`apps/telegram/README.md`](apps/telegram/README.md)) e, em um segundo
-terminal, rode `python manage.py run_telegram_bot`. Sem o token, o bot não
-sobe e só o chat Web fica ativo.
+**Canal Telegram (opcional):** veja a seção 16.5. Sem `TELEGRAM_BOT_TOKEN`, o
+bot não sobe e só o chat Web fica ativo.
 
 ### **16.3 Variáveis de ambiente**
 
-Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (56 no
-total — o arquivo e o código estão em sincronia). **Nenhuma outra é lida.**
-Toda configuração é portável: mudou a necessidade, mexe só na `.env`
-(RNF Portabilidade).
+Todas as variáveis do `.env.example` estão nas tabelas abaixo — o teste
+`tests/test_documentacao.py` falha se alguma ficar de fora. Toda configuração
+é portável: mudou a necessidade, mexe só na `.env` (RNF Portabilidade).
+
+A coluna **Padrão** traz o valor do `.env.example`. Quando o valor do código
+(usado se a variável for omitida da `.env`) é diferente, isso está indicado na
+descrição.
 
 **Segurança e rede**
 
@@ -534,15 +585,15 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 | `DB_USER` | `nexus` | usuário |
 | `DB_PASSWORD` | `nexus` | senha — **troque fora de desenvolvimento** |
 | `DB_HOST` | `127.0.0.1` | host |
-| `DB_PORT` | `5432` | porta (a mesma usada no `docker-compose.yml`) |
+| `DB_PORT` | `5432` | porta (publicada só em `127.0.0.1` pelo `docker-compose.yml`) |
 
 **Embeddings (API compatível com OpenAI)**
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `EMBEDDING_BASE_URL` | `https://openrouter.ai/api/v1` | endpoint. OpenAI `https://api.openai.com/v1`; Ollama local `http://127.0.0.1:11434/v1` |
-| `EMBEDDING_API_KEY` | vazio | chave da API. Obrigatória para OpenRouter/OpenAI; vazio só para Ollama local |
-| `EMBEDDING_MODEL` | `openai/text-embedding-3-small` | modelo que indexa os chunks. No OpenRouter o nome leva o prefixo do provedor |
+| `EMBEDDING_BASE_URL` | `https://openrouter.ai/api/v1` | endpoint. OpenAI `https://api.openai.com/v1`; Ollama local `http://127.0.0.1:11434/v1`. **Se omitida, o código usa o Ollama local** |
+| `EMBEDDING_API_KEY` | vazio | chave da API. Necessária para OpenRouter/OpenAI; vazio só para Ollama local |
+| `EMBEDDING_MODEL` | `openai/text-embedding-3-small` | modelo que indexa os chunks. No OpenRouter o nome leva o prefixo do provedor. **Se omitida, o código usa `nomic-embed-text`** |
 | `EMBEDDING_DIMENSIONS` | `768` | dimensão do vetor — define o tipo da coluna `Chunk.embedding`. **Mudou => gere uma migration e reindexe** |
 | `EMBEDDING_BATCH_SIZE` | `100` | textos enviados por requisição |
 | `EMBEDDING_TIMEOUT` | `30` | limite de cada requisição, em segundos |
@@ -576,13 +627,13 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | — | chave da Anthropic — **obrigatória** |
+| `ANTHROPIC_API_KEY` | — | chave da Anthropic — necessária para gerar respostas; sem ela toda pergunta devolve `LLM_FALLBACK_MESSAGE` |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | modelo de geração; `claude-sonnet-5-5` é a alternativa mais capaz |
 | `LLM_TIMEOUT` | `30` | limite da chamada ao provedor, em segundos |
 | `LLM_MAX_RETRIES` | `2` | tentativas extras em timeout, rate limit ou erro do provedor |
 | `LLM_MAX_TOKENS` | `1024` | limite de tokens da resposta |
 | `LLM_SYSTEM_PROMPT` | embutido no código | papel, escopo, formato com `[Fonte N]` e restrições. Aceita valor multilinha entre aspas; vazio usa o padrão |
-| `LLM_FALLBACK_MESSAGE` | embutido no código | mensagem exibida quando o provedor falha (seção 13) |
+| `LLM_FALLBACK_MESSAGE` | embutido no código | mensagem exibida quando o provedor do LLM falha (seção 13) |
 
 **Guardrails**
 
@@ -602,16 +653,28 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 | `TELEGRAM_TIMEOUT` | `10` | limite das requisições HTTP à API, em segundos |
 | `TELEGRAM_POLLING_TIMEOUT` | `30` | limite do long polling (`getUpdates`), em segundos |
 | `TELEGRAM_WELCOME_MESSAGE` | vazio | mensagem de `/start`; vazio usa o padrão do código |
-| `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade em minutos que encerra a sessão (issue #19) |
+| `TELEGRAM_WEBHOOK_SECRET` | vazio | `secret_token` do webhook, validado no cabeçalho `X-Telegram-Bot-Api-Secret-Token` (issue #53); nunca versione |
+| `TELEGRAM_WEBHOOK_URL` | vazio | URL pública do webhook; vazio descobre a URL do túnel ngrok |
+| `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade, em minutos, que encerra a sessão (issue #19) |
 | `TELEGRAM_HISTORY_MAX_MESSAGES` | `10` | mensagens exibidas pelo comando `/historico` |
+
+**Túnel ngrok — só desenvolvimento (issue #53)**
+
+Lidas apenas pelo serviço `ngrok` do `docker-compose.yml` (perfil `tooling`),
+não pela aplicação.
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `NGROK_AUTHTOKEN` | vazio | token da conta ngrok; nunca versione |
+| `NGROK_DOMAIN` | vazio | domínio estático gratuito do ngrok; inclua-o em `DJANGO_ALLOWED_HOSTS`. Vazio gera uma URL efêmera a cada subida |
 
 **Segurança em produção (issue #29)**
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | vazio | origens confiáveis para CSRF (ex.: `https://nexus.exemplo.com`), separadas por vírgula |
-| `DJANGO_SECURE_COOKIES` | `True` | com `DJANGO_DEBUG=False`: cookies só por HTTPS e confiança no `X-Forwarded-Proto`. Use `False` para testar sem HTTPS |
-| `DJANGO_BEHIND_HTTPS_PROXY` | `True` | confia no cabeçalho do proxy reverso HTTPS |
+| `DJANGO_SECURE_COOKIES` | `True` | com `DJANGO_DEBUG=False`: cookies só por HTTPS. Use `False` para testar sem HTTPS |
+| `DJANGO_BEHIND_HTTPS_PROXY` | `True` | confia no cabeçalho `X-Forwarded-Proto` do proxy reverso HTTPS. Use `False` se a aplicação não estiver atrás de um proxy que reescreve esse cabeçalho |
 
 **Hospedagem — Docker (issue #29)**
 
@@ -619,7 +682,7 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 | --- | --- | --- |
 | `APP_PORT` | `8000` | porta publicada pelo `docker compose` |
 | `GUNICORN_WORKERS` | `2` | número de workers do gunicorn |
-| `GUNICORN_TIMEOUT` | `120` | segundos; precisa ser maior que `LLM_TIMEOUT × (LLM_MAX_RETRIES + 1)` |
+| `GUNICORN_TIMEOUT` | `120` | segundos por requisição. Uma pergunta soma a busca (até `EMBEDDING_TIMEOUT × (EMBEDDING_MAX_RETRIES + 1)`) e o LLM (até `LLM_TIMEOUT × (LLM_MAX_RETRIES + 1)`), e o upload indexa o documento na própria requisição. Aumente se o log mostrar `WORKER TIMEOUT` |
 
 **Métricas de qualidade, custo e latência (issue #29)**
 
@@ -636,7 +699,8 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 
 Esses limites aparecem no painel **`/admin/metricas/`** (somente
 administradores, RN01), que compara os indicadores das últimas 24 horas, 7 ou
-30 dias contra cada um deles.
+30 dias contra cada um deles. A justificativa de cada limite está em
+[`docs/decisoes.md`](docs/decisoes.md) (item 1.10).
 
 ### **16.4 Provedores de LLM e embeddings**
 
@@ -644,20 +708,21 @@ Os dois provedores são trocáveis **apenas pela `.env`** — nenhuma mudança d
 código (RNF Portabilidade). As decisões estão em
 [`docs/decisoes.md`](docs/decisoes.md).
 
-**LLM (seção 1.2)** — API oficial da Anthropic, cliente `anthropic`. Preencha
-`ANTHROPIC_API_KEY` em <https://console.anthropic.com/settings/keys> e ajuste
-`ANTHROPIC_MODEL`. Sem chave válida, toda pergunta devolve
-`LLM_FALLBACK_MESSAGE` — o restante do sistema continua funcionando.
+**LLM (item 1.2 de `docs/decisoes.md`)** — API oficial da Anthropic, cliente
+`anthropic`. Preencha `ANTHROPIC_API_KEY` em
+<https://console.anthropic.com/settings/keys> e ajuste `ANTHROPIC_MODEL`. Sem
+chave válida, toda pergunta devolve `LLM_FALLBACK_MESSAGE` — o restante do
+sistema continua funcionando.
 
-**Embeddings (seção 1.3)** — qualquer API no padrão OpenAI. A implementação
-usa o SDK oficial `openai` (issue #7), que conversa com qualquer provedor
-compatível:
+**Embeddings (item 1.3 de `docs/decisoes.md`)** — qualquer API no padrão
+OpenAI. A implementação usa o SDK oficial `openai` (issue #7), que conversa
+com qualquer provedor compatível:
 
 | Provedor | `EMBEDDING_BASE_URL` | `EMBEDDING_MODEL` | `EMBEDDING_API_KEY` | Dimensão |
 | --- | --- | --- | --- | --- |
-| OpenRouter (padrão) | `https://openrouter.ai/api/v1` | `openai/text-embedding-3-small` | obrigatória | `768` |
-| OpenAI direta | `https://api.openai.com/v1` | `text-embedding-3-small` | obrigatória | `1536` ou `768` |
-| Ollama local | `http://127.0.0.1:11434/v1` | `nomic-embed-text` | vazia | `768` |
+| OpenRouter (padrão do `.env.example`) | `https://openrouter.ai/api/v1` | `openai/text-embedding-3-small` | necessária | `768` |
+| OpenAI direta | `https://api.openai.com/v1` | `text-embedding-3-small` | necessária | `768` (usar `1536` exige migration) |
+| Ollama local (padrão do código) | `http://127.0.0.1:11434/v1` | `nomic-embed-text` | vazia | `768` |
 
 > **Ao trocar de modelo ou de provedor:** os vetores já gerados passam a valer
 > em espaço vetorial diferente. **Reindexe todos os documentos** (botão
@@ -666,57 +731,65 @@ compatível:
 
 ### **16.5 Bot do Telegram**
 
-O bot do Telegram está implementado (Sprint 05 — issues #17 e #19, US06–US09)
-e segue o **mesmo pipeline RAG** do chat Web (`pipeline.answer_question()`,
-RN06, issue #20).
+O bot é configurado (issue #17) e mantém sessões e contexto (issue #19,
+US06–US09). No modo polling ele já responde pelo **mesmo pipeline RAG** do chat
+Web (`pipeline.answer_question()`, RN06). A integração por webhook (issue #18)
+e a validação formal da RN06 no Telegram (issue #20) ainda estão abertas.
 
 **O guia completo de criação e validação do bot está em
 [`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
-com o [@BotFather](https://t.me/BotFather) para obter o token.
+com o [@BotFather](https://t.me/BotFather) para obter o token. As variáveis
+estão na tabela **Telegram** da seção 16.3.
 
-Resumo da configuração (7 variáveis, todas no `.env.example`):
-
-| Variável | Padrão | Descrição |
-| --- | --- | --- |
-| `TELEGRAM_BOT_TOKEN` | vazio | token do @BotFather — **obrigatório para usar o canal**; nunca versione |
-| `TELEGRAM_API_BASE_URL` | `https://api.telegram.org` | URL base da API oficial |
-| `TELEGRAM_TIMEOUT` | `10` | limite das requisições HTTP à API, em segundos |
-| `TELEGRAM_POLLING_TIMEOUT` | `30` | limite do long polling (`getUpdates`), em segundos |
-| `TELEGRAM_WELCOME_MESSAGE` | vazio | mensagem de `/start`; vazio usa o padrão do código |
-| `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade que encerra a sessão (issue #19) |
-| `TELEGRAM_HISTORY_MAX_MESSAGES` | `10` | mensagens exibidas pelo `/historico` |
-
-Para rodar o bot em paralelo ao servidor Web:
+**Modo polling** — mais simples para desenvolvimento, sem URL pública:
 
 ```bash
-python manage.py run_telegram_bot
+python manage.py run_telegram_bot    # em um segundo terminal, junto do runserver
 ```
 
-Sem `TELEGRAM_BOT_TOKEN`, o bot simplesmente não sobe — o chat em
-`/conversas/` continua funcionando normalmente.
+**Modo webhook em desenvolvimento (issue #53)**
+
+O `api.telegram.org` precisa de uma URL pública para entregar as mensagens. Em desenvolvimento isso é resolvido pelo serviço `ngrok` do `docker-compose.yml` (perfil `tooling`), que encaminha o tráfego do túnel para a porta 8000 da máquina local (`runserver` ou container `web`). Em produção o webhook aponta para um domínio próprio (issue #29) — o ngrok é ferramenta de desenvolvimento apenas.
+
+1. Crie o bot com o @BotFather (guia em `apps/telegram/README.md`) e preencha no `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` e `NGROK_AUTHTOKEN`.
+2. (Recomendado) Defina `NGROK_DOMAIN` com o domínio estático gratuito do ngrok e inclua esse domínio em `DJANGO_ALLOWED_HOSTS` — sem domínio estático a URL efêmera muda a cada subida.
+3. `docker compose --profile tooling up -d db ngrok` — sobe banco + túnel ngrok. O perfil padrão (`docker compose up -d`) não inclui o ngrok: CI e produção não são afetados. (Para subir tudo de uma vez: `docker compose --profile tooling up -d --build` e pule o passo 4 — nesse caso não use `runserver`, pois o container `web` já ocupa a porta 8000.)
+4. `python manage.py runserver` — o túnel encaminha para a porta 8000 da máquina local.
+5. `python manage.py telegram_webhook set` — registra o webhook (`setWebhook`) com a URL do túnel (ou `TELEGRAM_WEBHOOK_URL`) e o `secret_token`.
+6. Envie uma mensagem ao bot: ela chega em `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token` e responde 200 (o processamento pelo RAG é a issue #18).
+7. `python manage.py telegram_webhook info` mostra o status (`getWebhookInfo`); `python manage.py telegram_webhook delete` remove o webhook.
+
+A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina local), usada pelo comando para descobrir a URL efêmera do túnel. `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` e `NGROK_AUTHTOKEN` vivem apenas no `.env` (RNF Portabilidade e Privacidade).
+
+> **Os dois modos são exclusivos.** Com um webhook registrado, o Telegram
+> recusa o `getUpdates` do polling (erro `409 Conflict`). Para voltar ao
+> polling, rode antes `python manage.py telegram_webhook delete`.
 
 ### **16.6 Comandos úteis e solução de problemas**
 
 | Comando | Para quê |
 | --- | --- |
-| `docker compose up -d` / `docker compose down` | subir / parar o PostgreSQL |
+| `docker compose up -d db` / `docker compose stop db` | subir / parar só o PostgreSQL |
 | `docker compose logs db` | ver o log do banco |
 | `python manage.py check` | validar configuração, URLs e registros do admin |
 | `python manage.py makemigrations --check` | detectar modelos sem migration |
 | `python manage.py migrate` | aplicar migrations |
 | `python manage.py createsuperuser` | criar administrador do `/admin/` |
 | `python manage.py runserver` | servidor de desenvolvimento |
-| `python manage.py test` | suíte de testes |
+| `python manage.py run_telegram_bot` | bot do Telegram em modo polling |
+| `python manage.py telegram_webhook set\|info\|delete` | registrar, consultar ou remover o webhook |
+| `python manage.py test` | suíte de testes (exige o banco rodando, inclusive para os testes sem banco) |
 
 **Problemas comuns**
 
 | Sintoma | Causa provável | Solução |
 | --- | --- | --- |
-| `connection timeout expired` ao rodar comandos ou testes | PostgreSQL de pé | `docker compose up -d` e aguardar `healthy` |
-| Testes falham em `test_database`, `test_knowledge_upload` e demais `TestCase` | eles exigem o banco real | suba o Docker antes de `python manage.py test` |
-| Toda pergunta devolve `LLM_FALLBACK_MESSAGE` | chave da Anthropic ausente ou inválida | verifique `ANTHROPIC_API_KEY` no `.env` |
-| Bot do Telegram não responde | token ausente ou processo não iniciado | `TELEGRAM_BOT_TOKEN` na `.env` e `python manage.py run_telegram_bot` (guia em `apps/telegram/README.md`) |
-| Documento fica com status `erro` | arquivo sem texto ou provedor de embeddings indisponível | veja `error_message` no admin e `docker compose logs` |
+| `connection timeout expired` ao rodar comandos ou testes | PostgreSQL fora do ar | `docker compose up -d db` e aguardar `healthy` |
+| `runserver` falha com a porta 8000 em uso | o container `web` está rodando | `docker compose stop web` ou use só o container |
+| Testes falham em `test_database`, `test_knowledge_upload` e demais `TestCase` | eles exigem o banco real | suba o banco antes de `python manage.py test` |
+| Toda pergunta devolve a mensagem de falha | chave da Anthropic **ou** do provedor de embeddings ausente/inválida (a busca também falha sem embeddings) | verifique `ANTHROPIC_API_KEY` e `EMBEDDING_API_KEY` no `.env` e o log da aplicação |
+| Bot do Telegram não responde | token ausente, processo não iniciado ou webhook registrado junto do polling | `TELEGRAM_BOT_TOKEN` na `.env`, `python manage.py run_telegram_bot` e, se usou webhook, `python manage.py telegram_webhook delete` (guia em `apps/telegram/README.md`) |
+| Documento fica com status `erro` | arquivo sem texto ou provedor de embeddings indisponível | veja `error_message` no admin e o log da aplicação |
 | Busca semântica devolve nada | chunking ou embeddings nunca rodaram, ou dimensão trocou | confirme o status `indexado` e use "Reindexar" |
 | Erro de migration citando `vector` ou `hnsw` | extensão pgvector ausente | só existe no PostgreSQL — use o `docker-compose.yml` |
 | `EMBEDDING_DIMENSIONS` alterada | tipo da coluna `Chunk.embedding` mudou | gere a migration e reindexe tudo |

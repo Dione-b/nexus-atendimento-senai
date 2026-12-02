@@ -104,3 +104,56 @@ class ConversationTestCase(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "oi")
+
+
+class ChatHtmxTestCase(TestCase):
+    """Chat Web com HTMX: histórico via hx-get, indicador e reenvio (issue #14)."""
+
+    def setUp(self):
+        self.user_a = User.objects.create_user(
+            username="alice", email="alice@example.com", password="senha123",
+            name="Alice", role=User.Role.CLIENTE,
+        )
+        User.objects.create_user(
+            username="bob", email="bob@example.com", password="senha123",
+            name="Bob", role=User.Role.CLIENTE,
+        )
+        self.client_a = Client()
+        self.client_a.login(username="alice", password="senha123")
+        self.client_b = Client()
+        self.client_b.login(username="bob", password="senha123")
+        self.conv = Conversation.objects.create(
+            user=self.user_a, channel=Conversation.Channel.WEB
+        )
+        Message.objects.create(
+            conversation=self.conv, role=Message.Role.USER, content="pergunta antiga"
+        )
+        self.list_url = reverse("conversations:message_list", args=[self.conv.pk])
+
+    def test_historico_parcial_para_o_dono(self):
+        resp = self.client_a.get(self.list_url, HTTP_HX_REQUEST="true")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "pergunta antiga")
+        self.assertNotContains(resp, "<html")
+
+    def test_historico_de_conversa_alheia_404(self):
+        resp = self.client_b.get(self.list_url)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_historico_anonimo_redirecionado(self):
+        resp = self.client.get(self.list_url)
+        self.assertEqual(resp.status_code, 302)
+
+    def test_historico_nao_aceita_post(self):
+        resp = self.client_a.post(self.list_url)
+        self.assertEqual(resp.status_code, 405)
+
+    def test_pagina_tem_indicador_reenvio_e_recarga(self):
+        url = reverse("conversations:conversation_detail", args=[self.conv.pk])
+        resp = self.client_a.get(url)
+        self.assertContains(resp, 'id="digitando"')
+        self.assertContains(resp, 'hx-indicator="#digitando"')
+        self.assertContains(resp, 'id="erro-envio"')
+        self.assertContains(resp, "data-reenviar")
+        self.assertContains(resp, f'hx-get="{self.list_url}"')
+        self.assertContains(resp, "js/chat.js")

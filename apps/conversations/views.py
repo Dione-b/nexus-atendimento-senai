@@ -8,7 +8,7 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.permissions import administrador_required
 from apps.feedback.models import Feedback
@@ -65,14 +65,29 @@ def message_send(request, pk):
         answer_question(content, conversa)
 
     if request.headers.get("HX-Request"):
-        mensagens = conversa.messages.all()
-        return render(
-            request,
-            "conversations/partials/message_list.html",
-            {"mensagens": mensagens},
-        )
+        return _render_message_list(request, conversa)
 
     return redirect("conversations:conversation_detail", pk=conversa.pk)
+
+
+@login_required
+@require_GET
+def message_list(request, pk):
+    """Devolve só a lista de mensagens, para recarregar o histórico via HTMX.
+
+    Filtra por ``request.user``: conversa de outro cliente responde 404 (RN05).
+    """
+    conversa = get_object_or_404(Conversation, pk=pk, user=request.user)
+    return _render_message_list(request, conversa)
+
+
+def _render_message_list(request, conversa):
+    """Renderiza o partial com as mensagens da conversa."""
+    return render(
+        request,
+        "conversations/partials/message_list.html",
+        {"mensagens": conversa.messages.all()},
+    )
 
 
 @administrador_required

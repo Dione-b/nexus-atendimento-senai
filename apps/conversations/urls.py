@@ -11,4 +11,5 @@ urlpatterns = [
     path("nova/", views.conversation_create, name="conversation_create"),
     path("<int:pk>/", views.conversation_detail, name="conversation_detail"),
     path("<int:pk>/mensagem/", views.message_send, name="message_send"),
+    path("<int:pk>/mensagens/", views.message_list, name="message_list"),
 ]
