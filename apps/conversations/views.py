@@ -5,6 +5,8 @@
 - Views administrativas do painel (US21): exigem o papel ``administrador`` (RN01).
 """
 
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -61,6 +63,19 @@ def message_send(request, pk):
     """
     conversa = get_object_or_404(Conversation, pk=pk, user=request.user)
     content = (request.POST.get("content") or "").strip()
+
+    # Tamanho máximo da pergunta (issue #49): recusa antes do pipeline,
+    # sem gravar nada e sem gastar chamada de busca/LLM.
+    if len(content) > settings.CHAT_MAX_MESSAGE_CHARS:
+        messages.warning(
+            request,
+            f"Sua pergunta é muito longa. O limite é de "
+            f"{settings.CHAT_MAX_MESSAGE_CHARS} caracteres.",
+        )
+        if request.headers.get("HX-Request"):
+            return _render_message_list(request, conversa)
+        return redirect("conversations:conversation_detail", pk=conversa.pk)
+
     if content:
         answer_question(content, conversa)
 

@@ -1,3 +1,9 @@
+{% if messages %}
+    {# Avisos da view, ex.: pergunta recusada por exceder o limite (issue #49). #}
+    {% for aviso in messages %}
+        <li class="chat-erro" role="alert">{{ aviso }}</li>
+    {% endfor %}
+{% endif %}
 <ul class="conversa">
   {% for m in mensagens %}
     <li>{% include "partials/message.html" with mensagem=m %}</li>

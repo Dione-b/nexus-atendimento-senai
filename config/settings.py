@@ -326,6 +326,13 @@ MEDIA_ROOT = BASE_DIR / "documents"
 KNOWLEDGE_MAX_UPLOAD_MB = int(env("KNOWLEDGE_MAX_UPLOAD_MB", "10"))
 
 # ---------------------------------------------------------------------
+# Chat Web (Sprint 04, issue #49 — US02, RNF Portabilidade)
+# ---------------------------------------------------------------------
+# Limite de caracteres da pergunta enviada no chat. Mensagens maiores são
+# recusadas na view antes de chegar ao pipeline RAG.
+CHAT_MAX_MESSAGE_CHARS = int(env("CHAT_MAX_MESSAGE_CHARS", "2000"))
+
+# ---------------------------------------------------------------------
 # Telegram Bot API (Sprint 05, issue #17 — US06, RNF Portabilidade/Privacidade)
 # ---------------------------------------------------------------------
 # Token gerado pelo @BotFather. Deve ser definido apenas no .env local
@@ -365,6 +372,11 @@ if TELEGRAM_HISTORY_MAX_MESSAGES < 1:
     raise ImproperlyConfigured(
         "TELEGRAM_HISTORY_MAX_MESSAGES deve ser maior ou igual a 1 "
         f"(valor lido: {TELEGRAM_HISTORY_MAX_MESSAGES})."
+    )
+if CHAT_MAX_MESSAGE_CHARS < 1:
+    raise ImproperlyConfigured(
+        "CHAT_MAX_MESSAGE_CHARS deve ser maior ou igual a 1 "
+        f"(valor lido: {CHAT_MAX_MESSAGE_CHARS})."
     )
 
 # ---------------------------------------------------------------------
