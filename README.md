@@ -650,6 +650,12 @@ descrição.
 | `GUARDRAIL_EXTRA_IN_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **dentro** do escopo |
 | `GUARDRAIL_EXTRA_OUT_OF_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **fora** do escopo (recusado antes do LLM) |
 
+**Chat Web**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `CHAT_MAX_MESSAGE_CHARS` | `2000` | limite de caracteres da pergunta no chat Web; mensagens maiores são recusadas antes do pipeline (issue #49) |
+
 **Telegram**
 
 | Variável | Padrão | Descrição |
