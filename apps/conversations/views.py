@@ -45,7 +45,7 @@ def conversation_create(request):
 def conversation_detail(request, pk):
     """Exibe as mensagens de uma conversa do próprio usuário (RN05)."""
     conversa = get_object_or_404(Conversation, pk=pk, user=request.user)
-    mensagens = conversa.messages.all()
+    mensagens = _mensagens_prontas(conversa)
     return render(
         request,
         "conversations/conversation_detail.html",
@@ -96,12 +96,32 @@ def message_list(request, pk):
     return _render_message_list(request, conversa)
 
 
+def _mensagens_prontas(conversa):
+    """Mensagens com fontes (RN09) e avaliações prontas para o template.
+
+    O template acessa ``retrievals`` e ``feedbacks`` por mensagem; sem o
+    prefetch isso vira N+1 (issue #50). O ``select_related`` evita uma
+    consulta por mensagem ao checar o dono no template (RN05).
+    """
+    return (
+        conversa.messages.select_related("conversation").prefetch_related(
+            Prefetch(
+                "retrievals",
+                queryset=Retrieval.objects.select_related(
+                    "chunk__document"
+                ).order_by("-similarity"),
+            ),
+            "feedbacks",
+        )
+    )
+
+
 def _render_message_list(request, conversa):
     """Renderiza o partial com as mensagens da conversa."""
     return render(
         request,
         "conversations/partials/message_list.html",
-        {"mensagens": conversa.messages.all()},
+        {"mensagens": _mensagens_prontas(conversa)},
     )
 
 

@@ -318,7 +318,7 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 ## **12. Roadmap de desenvolvimento**
 
-**Progresso do projeto: 80% — 20 de 25 tarefas**
+**Progresso do projeto: 84% — 21 de 25 tarefas**
 
 **Sprint 01 — Fundação (4/4)**
 
@@ -343,7 +343,7 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 **Sprint 04 — Atendimento Web (3/4)**
 
-- [ ] Construir interface mobile-first (issue #13)
+- [x] Construir interface mobile-first (issue #13)
 - [x] Integrar HTMX (issue #14)
 - [x] Implementar conversas (issue #15)
 - [x] Exibir respostas e fontes (issue #16)
@@ -402,7 +402,7 @@ pip install -r requirements-dev.txt
 # 2) banco PostgreSQL + pgvector (só o serviço db)
 docker compose up -d db
 
-# 3) suíte completa (234+ testes)
+# 3) suíte completa (306 testes)
 python manage.py test
 
 # apenas os testes de integração do MVP
@@ -531,11 +531,14 @@ Abra <http://127.0.0.1:8000>:
 
 | URL                    | O que é                                                    | Acesso        |
 | ---------------------- | ---------------------------------------------------------- | ------------- |
+| `/`                    | página inicial: apresentação e CTA de entrada (issue #52)   | visitante     |
+| `/accounts/login/`     | login do cliente, fora do Django Admin (issue #52)          | visitante     |
+| `/accounts/logout/`    | encerra a sessão do cliente (POST) (issue #52)              | cliente       |
 | `/admin/`              | Django Admin (10 modelos, RN01)                            | administrador |
 | `/admin/metricas/`     | painel de métricas de qualidade, custo e latência          | administrador |
 | `/painel/`             | painel administrativo: atendimentos (US20, US21)           | administrador |
 | `/painel/usuarios/`    | gestão de usuários e permissões (US25)                     | administrador |
-| `/base-conhecimento/`  | upload e indexação de documentos (US10)                    | administrador |
+| `/base-conhecimento/`  | upload, edição e exclusão de documentos (US10, US12, US13) | administrador |
 | `/conversas/`          | chat Web mobile-first (US01–US04)                          | cliente       |
 | `/feedback/`           | avaliação das respostas (US05)                             | cliente       |
 | `/health/`             | health check: `{"status": "ok"}` ou `503`, sem detalhes    | público       |

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container">
   <h1>Conversa #{{ conversa.pk }}</h1>
-  <a href="{% url 'conversations:conversation_list' %}">← Voltar</a>
+  <a class="botao-secundario" href="{% url 'conversations:conversation_list' %}">← Voltar</a>
 
   <button type="button" class="botao-secundario botao--sm chat-atualizar"
           hx-get="{% url 'conversations:message_list' conversa.pk %}"

@@ -161,6 +161,7 @@ h2 {
 }
 
 .campo input[type="text"],
+input[type="password"],
 .campo input[type="file"] {
     width: 100%;
     padding: var(--space-sm);
@@ -334,6 +335,9 @@ h2 {
 .metricas-grid {
     display: grid;
     grid-template-columns: 1fr;
+}
+
+/* --------------------------------------------------------------------------
    Chat, fontes das respostas e avaliação (Sprint 04 — issue #16)
    -------------------------------------------------------------------------- */
 .conversa {
@@ -433,6 +437,8 @@ h2 {
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);
     padding: var(--space-md);
+}
+
 .chat-mensagem {
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -644,6 +650,8 @@ h2 {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+}
+
 .avaliacao__notas legend {
     font-weight: 600;
     padding: 0;
@@ -658,6 +666,101 @@ h2 {
 
 .avaliacao__estado {
     color: var(--color-success);
+}
+
+/* --------------------------------------------------------------------------
+   Interface do atendimento mobile-first (issue #13)
+   -------------------------------------------------------------------------- */
+.container {
+    display: grid;
+    gap: var(--space-md);
+    align-content: start;
+}
+
+.conversas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-sm);
+}
+
+.conversa-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-sm) var(--space-md);
+}
+
+.conversa-item a {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.conversa-item__meta {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+/* Resposta sem conhecimento suficiente (RN04/US17): estado visual distinto. */
+.chat-mensagem--sem-conhecimento {
+    background-color: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+/* Acessibilidade: foco visível ao navegar por teclado. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* Página inicial: entrada do atendimento (issue #52). */
+.hero {
+    display: grid;
+    gap: var(--space-md);
+    justify-items: start;
+    padding-block: var(--space-xl);
+}
+
+.hero__titulo {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    line-height: 1.2;
+}
+
+.hero__descricao {
+    max-width: 40rem;
+    font-size: var(--font-size-lg);
+    color: var(--color-text-muted);
+}
+
+/* Menu: "Sair" como item de navegação (login fora do admin, issue #52). */
+.site-nav__sair {
+    display: inline;
+}
+
+.site-nav__sair-botao {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font-size: inherit;
+    cursor: pointer;
+    margin-right: var(--space-md);
+}
+
+.site-nav__sair-botao:hover {
+    color: var(--color-primary-dark);
 }
 
 /* --------------------------------------------------------------------------

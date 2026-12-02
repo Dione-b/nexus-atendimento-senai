@@ -1,6 +1,17 @@
-"""Views genéricas de configuração (páginas de erro)."""
+"""Views genéricas de configuração (página inicial e páginas de erro)."""
 
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+
+
+def home(request):
+    """Página inicial: entrada do atendimento (issue #52 — US01, US03).
+
+    Cliente autenticado segue direto para as conversas; o visitante vê
+    a apresentação e o CTA que leva ao login.
+    """
+    if request.user.is_authenticated:
+        return redirect("conversations:conversation_list")
+    return render(request, "home.html")
 
 
 def permission_denied(request, exception=None):

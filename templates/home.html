@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Nexus Atendimento — atendimento inteligente com RAG{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1 class="hero__titulo">Atendimento inteligente com RAG</h1>
+  <p class="hero__descricao">
+    Tire dúvidas sobre a nossa base de conhecimento com respostas
+    fundamentadas em fontes — pelo navegador, no celular ou no desktop.
+  </p>
+  <a class="botao" href="{% url 'login' %}">Iniciar atendimento</a>
+</section>
+{% endblock %}

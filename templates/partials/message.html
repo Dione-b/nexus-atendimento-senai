@@ -1,4 +1,6 @@
-<article class="chat-mensagem chat-mensagem--{{ mensagem.role }}"
+{% load conversation_tags %}
+{% mensagem_sem_conhecimento as texto_sem_conhecimento %}
+<article class="chat-mensagem chat-mensagem--{{ mensagem.role }}{% if mensagem.role == "assistant" and mensagem.content == texto_sem_conhecimento %} chat-mensagem--sem-conhecimento{% endif %}"
          data-mensagem-id="{{ mensagem.pk }}">
     <p class="chat-mensagem__conteudo">{{ mensagem.content|linebreaksbr }}</p>
 
@@ -31,6 +33,7 @@
         {% if request.user.is_authenticated and mensagem.conversation.user_id == request.user.id %}
             {% load feedback_tags %}
             {% feedback_form mensagem as form %}
+            {% avaliacao_existente mensagem as avaliacao %}
             {% include "partials/feedback_form.html" %}
         {% endif %}
     {% endif %}

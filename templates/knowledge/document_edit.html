@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Editar documento — Nexus Atendimento{% endblock %}
+
+{% block content %}
+    <h1>Editar documento</h1>
+    <p>
+        Ajuste o título ou informe um novo arquivo. Ao trocar o arquivo, o
+        documento é reindexado e os trechos antigos são substituídos (RN07).
+    </p>
+
+    <section id="editar-area" class="card" aria-label="Editar documento">
+        {% include "knowledge/partials/document_edit_form.html" %}
+    </section>
+
+    <p>
+        <a href="{% url 'knowledge:document_list' %}">Voltar para a lista de documentos</a>
+    </p>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Entrar — Nexus Atendimento{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h1>Entrar</h1>
+
+  <form method="post" class="formulario card">
+    {% csrf_token %}
+    {% if form.errors %}
+      <p class="erro" role="alert">Usuário ou senha inválidos. Tente novamente.</p>
+    {% endif %}
+    <div class="campo">
+      <label for="{{ form.username.id_for_label }}">Usuário</label>
+      {{ form.username }}
+    </div>
+    <div class="campo">
+      <label for="{{ form.password.id_for_label }}">Senha</label>
+      {{ form.password }}
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="botao">Entrar</button>
+  </form>
+
+  <p class="ajuda">
+    <a href="{% url 'home' %}">Voltar para a página inicial</a>
+  </p>
+</div>
+{% endblock %}

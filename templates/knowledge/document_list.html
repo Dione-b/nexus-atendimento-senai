@@ -40,6 +40,15 @@
                     {% if documento.status == "erro" and documento.error_message %}
                         <small class="documento__erro">{{ documento.error_message|truncatechars:200 }}</small>
                     {% endif %}
+                    <a href="{% url 'knowledge:document_edit' documento.pk %}"
+                       class="botao-secundario botao--sm">Editar</a>
+                    <form method="post"
+                          action="{% url 'knowledge:document_delete' documento.pk %}"
+                          hx-post="{% url 'knowledge:document_delete' documento.pk %}"
+                          hx-confirm="Excluir o documento '{{ documento.title }}'? Os trechos indexados também serão removidos.">
+                        {% csrf_token %}
+                        <button type="submit" class="botao-secundario botao--sm">Excluir</button>
+                    </form>
                 </li>
             {% endfor %}
         </ul>
