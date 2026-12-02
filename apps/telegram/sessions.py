@@ -61,6 +61,13 @@ def get_or_create_telegram_user(
 ):
     """Obtém ou cria o ``User`` local correspondente ao cliente do Telegram (RN05)."""
     User = get_user_model()
+
+    # Identidade única entre canais (issue #27): chat já vinculado a uma
+    # conta Web resolve para ela — mesma pessoa nos dois canais (RN05).
+    vinculado = User.objects.filter(telegram_chat_id=chat_id).first()
+    if vinculado:
+        return vinculado
+
     user_key = _extract_telegram_user_id(chat_id, telegram_user)
     username = f"telegram_{user_key}"
     email = f"telegram_{user_key}@telegram.nexus.local"
@@ -79,6 +86,57 @@ def get_or_create_telegram_user(
         user.save(update_fields=["password"])
         logger.info("Usuário Telegram criado: username=%s chat_id=%s", username, chat_id)
     return user
+
+
+def vincular_por_codigo(
+    chat_id: int, codigo: str, telegram_user: dict | None = None
+):
+    """Vincula o chat à conta dono do código de vínculo (issue #27).
+
+    Devolve o usuário vinculado ou ``None`` para código inválido.
+
+    - um chat pertence a um só cliente: um vínculo anterior é liberado;
+    - conversas e sessões do placeholder ``telegram_<id>`` passam para a
+      conta real, preservando o histórico (RN05);
+    - nada de dado sensível é exposto: só o chat ID é gravado (RNF).
+    """
+    # Import local: o módulo accounts não depende do telegram (sem ciclo).
+    from apps.accounts import vinculo
+
+    usuario = vinculo.usuario_por_codigo(codigo)
+    if usuario is None:
+        return None
+
+    with transaction.atomic():
+        # Unicidade (RN05): nenhum outro usuário pode manter este chat.
+        User = get_user_model()
+        User.objects.filter(telegram_chat_id=chat_id).exclude(
+            pk=usuario.pk
+        ).update(telegram_chat_id=None)
+
+        usuario.telegram_chat_id = chat_id
+        usuario.save(update_fields=["telegram_chat_id"])
+
+        # Assume o histórico do placeholder criado antes do vínculo.
+        user_key = _extract_telegram_user_id(chat_id, telegram_user)
+        placeholder = (
+            User.objects.filter(username=f"telegram_{user_key}")
+            .exclude(pk=usuario.pk)
+            .first()
+        )
+        if placeholder:
+            Conversation.objects.filter(user=placeholder).update(user=usuario)
+            TelegramSession.objects.filter(user=placeholder).update(user=usuario)
+            placeholder.is_active = False
+            placeholder.save(update_fields=["is_active"])
+            logger.info(
+                "Histórico do placeholder transferido: placeholder=%s conta=%s",
+                placeholder.pk,
+                usuario.pk,
+            )
+
+    logger.info("Chat do Telegram vinculado: chat_id=%s usuario=%s", chat_id, usuario.pk)
+    return usuario
 
 
 def close_expired_sessions(*, now=None, timeout_minutes: int | None = None) -> int:

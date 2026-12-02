@@ -463,10 +463,7 @@ Resumo das decisões registradas:
 | Controle de acesso ao admin | `NexusAdminSite` aplicando a RN01 | #4, #26 |
 | Hospedagem e CI/CD | Imagem Docker genérica + GitHub Actions | #29 |
 | Métricas e limites de qualidade | `ResponseMetric` + painel `/admin/metricas/` | #29 |
-
-Ainda precisam ser definidos:
-
-- Autenticação dos clientes e identificação entre canais.
+| Autenticação e identificação entre canais | Login do site + código `/vincular` no Telegram (`User.telegram_chat_id`), limite de mensagens via cache | #27, #52 |
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
 
@@ -658,6 +655,7 @@ descrição.
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `CHAT_MAX_MESSAGE_CHARS` | `2000` | limite de caracteres da pergunta no chat Web; mensagens maiores são recusadas antes do pipeline (issue #49) |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | `10` | mensagens por minuto aceitas por usuário no chat Web; `0` desativa o limite (issue #27) |
 
 **Telegram**
 
