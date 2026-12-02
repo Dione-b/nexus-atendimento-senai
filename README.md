@@ -310,6 +310,43 @@ O projeto será considerado funcional quando atender aos seguintes cenários:
 | Falha da LLM                       | Erro tratado sem exposição de dados internos           |
 | Histórico                          | Mensagens persistidas e isoladas por usuário           |
 
+### Cobertura dos cenários (issue #24)
+
+| Cenário da seção 13 | Testes |
+| --- | --- |
+| Cadastro de documento | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_ingestion.py`, `tests/test_knowledge_upload.py` |
+| Pergunta com informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::RespostaComInformacaoTests` |
+| Pergunta sem informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::SemInformacaoTests` |
+| Atendimento Web | `tests/test_mvp.py::EquivalenciaCanaisTests`, `apps/conversations/tests/test_conversations.py` |
+| Atendimento Telegram | `tests/test_mvp.py::EquivalenciaCanaisTests`, `tests/test_telegram_bot.py`, `tests/test_telegram_sessions.py` |
+| Exclusão de documento | `tests/test_ingestion.py::SearchableChunksTests::test_documento_excluido_sai_da_busca` |
+| Prompt Injection | `tests/test_guardrails.py` |
+| Falha da LLM | `tests/test_mvp.py::FalhaLLMTests`, `apps/rag/tests/test_generator.py` |
+| Histórico | `apps/conversations/tests/test_conversations.py` (isolamento por usuário, RN05) |
+
+### Como executar a suíte de testes
+
+```bash
+# 1) dependências (inclui ruff para o lint)
+pip install -r requirements-dev.txt
+
+# 2) banco PostgreSQL + pgvector
+docker compose up -d
+
+# 3) suíte completa (234+ testes)
+python manage.py test
+
+# apenas os testes de integração do MVP
+python manage.py test tests.test_mvp
+
+# lint usado na CI
+ruff check .
+```
+
+As APIs externas (embeddings e LLM) são mockadas nos testes: a suíte roda
+sem chave nem rede. A CI (`.github/workflows/ci.yml`) executa os mesmos
+comandos em todo push/PR.
+
 ## **14. Escopo do MVP**
 
 &#x20;Dentro do escopo
