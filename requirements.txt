@@ -20,3 +20,10 @@ pgvector>=0.5
 
 # Cliente da API de embeddings compatível com a OpenAI (OpenRouter, etc.) — issue #7
 openai>=1.60
+
+# Cliente HTTP da API do Telegram (issue #17)
+requests>=2.32
+
+# Servidor WSGI de produção e arquivos estáticos com DEBUG=False — issue #29
+gunicorn>=23.0
+whitenoise>=6.7

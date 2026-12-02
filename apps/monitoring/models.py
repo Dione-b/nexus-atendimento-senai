@@ -5,7 +5,9 @@ sensíveis removidas das respostas (issue #21 — US18, RN08, RN10), para o
 administrador consultar (auditoria ligada a RN09 e US24).
 
 ``ProcessingEvent`` e ``ResponseMetric`` persistem falhas e métricas do
-pipeline (issue #23 — US22, RNF Observabilidade).
+pipeline (issue #23 — US22, RNF Observabilidade). A issue #29 acrescentou
+à ``ResponseMetric`` as latências por etapa (busca e LLM), os tokens e o
+custo estimado de cada resposta (RNF Desempenho).
 """
 
 from django.db import models
@@ -112,8 +114,35 @@ class ResponseMetric(models.Model):
         choices=Outcome.choices,
         default=Outcome.OK,
     )
+    # Latência total da resposta (issue #23).
     latency_ms = models.PositiveIntegerField("latência (ms)", default=0)
-    created_at = models.DateTimeField("criado em", auto_now_add=True)
+    created_at = models.DateTimeField("criado em", auto_now_add=True, db_index=True)
+
+    # --- Detalhes por resposta (issue #29) ---
+    message = models.OneToOneField(
+        "conversations.Message",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="metric",
+        verbose_name="resposta",
+    )
+    conversation = models.ForeignKey(
+        "conversations.Conversation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="metrics",
+        verbose_name="conversa",
+    )
+    # Latências por etapa; vazias quando a etapa não aconteceu.
+    retrieval_ms = models.PositiveIntegerField("busca (ms)", null=True, blank=True)
+    llm_ms = models.PositiveIntegerField("LLM (ms)", null=True, blank=True)
+    input_tokens = models.PositiveIntegerField("tokens de entrada", null=True, blank=True)
+    output_tokens = models.PositiveIntegerField("tokens de saída", null=True, blank=True)
+    cost_usd = models.DecimalField(
+        "custo estimado (US$)", max_digits=10, decimal_places=6, default=0
+    )
 
     class Meta:
         verbose_name = "métrica de resposta"

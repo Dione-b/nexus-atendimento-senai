@@ -9,8 +9,8 @@ Cobre os critérios de aceitação:
 
 from unittest.mock import patch
 
-from django.test import RequestFactory, TestCase
 from django.template.loader import render_to_string
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import User

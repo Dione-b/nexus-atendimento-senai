@@ -1,6 +1,5 @@
 """Testes do módulo de extração e chunking (issue #6)."""
 
-import os
 from pathlib import Path
 
 from django.conf import settings
@@ -8,13 +7,11 @@ from django.test import TestCase
 
 from apps.knowledge.models import Document
 from apps.rag.chunking import (
-    EmptyTextError,
     UnsupportedFileTypeError,
     chunk_text,
     extract_text,
     process_document,
 )
-
 
 BASE_DIR = Path(settings.BASE_DIR)
 SAMPLE_PDF = BASE_DIR / "documents" / "sample.pdf"
@@ -128,11 +125,13 @@ class ProcessDocumentTestCase(TestCase):
 
     def _make_empty_pdf(self, path):
         # PDF com uma página em branco
-        content = b"BT ET"
         objects = []
         objects.append(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
         objects.append(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
-        objects.append(b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>\nendobj\n")
+        objects.append(
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
+            b" /Contents 4 0 R /Resources << >> >>\nendobj\n"
+        )
         objects.append(b"4 0 obj\n<< /Length 5 >>\nstream\nBT ET\nendstream\nendobj\n")
         body = b"%PDF-1.4\n"
         offsets = []

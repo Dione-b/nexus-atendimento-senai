@@ -153,8 +153,12 @@ class TelegramSessionContextTestCase(TestCase):
             ),
         ]
 
-        handlers.handle_update(_update(chat_id=1001, text="Qual o prazo de devolução?", user_id=501))
-        handlers.handle_update(_update(chat_id=1001, text="E o frete dessa devolução é grátis?", user_id=501))
+        handlers.handle_update(
+            _update(chat_id=1001, text="Qual o prazo de devolução?", user_id=501)
+        )
+        handlers.handle_update(
+            _update(chat_id=1001, text="E o frete dessa devolução é grátis?", user_id=501)
+        )
 
         # Mesma sessão ativa e mesma conversa Telegram (US08)
         sessoes = TelegramSession.objects.filter(chat_id=1001)

@@ -1,0 +1,5 @@
+# Dependências de desenvolvimento e CI (issue #29).
+-r requirements.txt
+
+# Lint (configuração em pyproject.toml)
+ruff>=0.6

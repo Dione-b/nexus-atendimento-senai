@@ -363,13 +363,30 @@ Decisões registradas:
 Ainda precisam ser definidos:
 
 - Autenticação dos clientes e identificação entre canais.
-- Infraestrutura de hospedagem.
-- Métricas e limites aceitáveis de qualidade, custo e latência.
 
 **Decisão registrada — Modelo de embeddings (issues #7 e #9):** API de embeddings compatível com OpenAI (endpoint `EMBEDDING_BASE_URL`), permitindo qualquer provedor. O padrão passou a ser o **Ollama local** (`http://127.0.0.1:11434/v1`, modelo `nomic-embed-text`, 768 dimensões, sem custo e sem chave) e agora é o **OpenRouter** (`https://openrouter.ai/api/v1`), modelo `openai/text-embedding-3-small` com **768 dimensões** (o modelo tem 1536 por padrão e aceita redução), autenticado por `EMBEDDING_API_KEY` (chave OpenRouter). A migration `knowledge.0005` ajustou a coluna `Chunk.embedding` para `vector(768)`; como a dimensão continua 768, a troca de provedor **não exige nova migration**. Modelo, endpoint, dimensão, lote e retentativas são configuráveis por variáveis de ambiente (`EMBEDDING_*`, veja `.env.example`), preservando o RNF de Portabilidade — trocar de provedor continua sendo uma mudança apenas de `.env` (mais uma migration caso a dimensão mude). Atenção: vetores já gerados por outro modelo/provedor ficam em espaço vetorial diferente e precisam ser reindexados antes da busca semântica voltar a fazer sentido.
 
 **Decisão registrada — Indexação vetorial (issue #8):** a ingestão (`apps/rag/ingestion.py`) roda de forma síncrona logo após o upload e pela ação "Reindexar" do Django Admin; a troca do arquivo no admin remove os chunks antigos e reindexa (RN07). Transições de status do documento: `pendente → indexando → indexado | erro`. Só chunks de documentos `indexado` participam da busca (`searchable_chunks()` em `apps/rag/retriever.py`, RN02/RN07). Índice HNSW (cosseno, `m=16`, `ef_construction=64`): em 10.000 vetores de 1536 dimensões, a busca dos 5 mais próximos caiu de ~66 ms (varredura sequencial) para ~3 ms.
 
 **Decisão registrada — Construção do contexto (issue #10):** o pipeline (`build_context()` em `apps/rag/pipeline.py`) envia ao LLM apenas os trechos que cabem em `RAG_CONTEXT_MAX_TOKENS` (padrão 1500), do mais para o menos similar; trechos entram inteiros e, se nem o mais similar couber, ele entra sozinho e cortado. Os tokens são **estimados localmente** (1 token ≈ 3 caracteres, conservador para português), sem dependência nova nem chamada extra à API. Somente os trechos enviados viram fontes `[Fonte N]` e registros de `Retrieval` (RN09). O contexto vai dentro de `<contexto>`/`<documento>` com o texto dos documentos escapado (`guardrails.as_untrusted_data`), impedindo que um documento feche o bloco de dados e se passe por instrução (RN10). A variável `LLM_CONTEXT_MAX_CHARS` foi substituída por `RAG_CONTEXT_MAX_TOKENS`.
+
+**Decisão registrada — Hospedagem e CI/CD (issue #29):** a aplicação é distribuída como **imagem Docker genérica** (`Dockerfile`: Python 3.11, usuário sem privilégios, gunicorn e estáticos servidos pelo whitenoise), sem amarrar o projeto a um provedor: a mesma imagem roda em qualquer VPS ou serviço de containers que ofereça PostgreSQL com pgvector. Toda a configuração vem de variáveis de ambiente (RNF Portabilidade, `.env.example`). Com `DJANGO_DEBUG=False` o servidor recusa subir com a chave secreta padrão e usa cookies seguros atrás de proxy HTTPS. O `docker-compose.yml` sobe o banco e a aplicação:
+
+- só o banco (desenvolvimento local): `docker compose up -d db`;
+- banco + aplicação: `docker compose up -d --build` (aplica as migrations e sobe o gunicorn em `http://127.0.0.1:8000`);
+- health check: `GET /health/` responde `{"status": "ok"}` ou 503, sem detalhes internos.
+
+A CI (`.github/workflows/ci.yml`, GitHub Actions) roda em todo push/PR: `ruff check .`, `manage.py check`, `makemigrations --check` e `manage.py test` com um PostgreSQL + pgvector de serviço. Em push na `master`, o job de deploy publica a imagem no GitHub Container Registry (`ghcr.io/<dono>/<repositório>:latest` e `:<sha>`). Localmente: `pip install -r requirements-dev.txt`, `ruff check .` e `python manage.py test` (com o banco no ar).
+
+**Decisão registrada — Métricas e limites de qualidade, custo e latência (issue #29):** cada resposta do pipeline (Web e Telegram, RN06) grava uma `ResponseMetric` (`apps/monitoring`) com resultado (respondida, conhecimento insuficiente, falha do LLM, bloqueada, falha na busca), latência da busca vetorial, do LLM e total, tokens e custo estimado (tokens × `LLM_PRICE_INPUT_PER_MTOK`/`LLM_PRICE_OUTPUT_PER_MTOK`, padrão US$ 0,10/0,50 por milhão do `claude-haiku-5-5`). O painel **`/admin/metricas/`** (somente administradores, RN01) mostra os indicadores das últimas 24 horas, 7 ou 30 dias contra os limites abaixo, configuráveis por variável de ambiente:
+
+| Indicador                                   | Limite aceitável | Variável                           |
+| ------------------------------------------- | ---------------- | ---------------------------------- |
+| Latência total (p95)                        | ≤ 8 s            | `METRIC_LIMIT_TOTAL_P95_MS`        |
+| Latência do LLM (p95)                       | ≤ 6 s            | `METRIC_LIMIT_LLM_P95_MS`          |
+| Latência da busca vetorial (p95)            | ≤ 500 ms         | `METRIC_LIMIT_RETRIEVAL_P95_MS`    |
+| Taxa de erro (falha do LLM ou da busca)     | ≤ 5%             | `METRIC_LIMIT_ERROR_RATE`          |
+| Custo médio por resposta                    | ≤ US$ 0,005      | `METRIC_LIMIT_COST_PER_ANSWER_USD` |
+| Avaliações positivas (nota ≥ 4)             | ≥ 70%            | `METRIC_LIMIT_POSITIVE_FEEDBACK`   |
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
