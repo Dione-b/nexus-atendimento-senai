@@ -3,18 +3,27 @@
 Decisão registrada no README (seção 15): a geração usa uma API compatível
 com OpenAI — endpoint, modelo, dimensão e lotes são configurados pelas
 variáveis de ambiente `EMBEDDING_*` (veja `.env.example`).
+
+Usa o SDK oficial `openai`, que conversa com qualquer provedor compatível
+(OpenRouter, OpenAI, Azure, Groq, LiteLLM e Ollama local).
 """
 
 import logging
 import time
 
-import requests
+import openai
 from django.conf import settings
 from django.db import transaction
+from openai import OpenAI
 
 from apps.knowledge.models import Chunk, Document
 
 logger = logging.getLogger(__name__)
+
+# Chave enviada quando EMBEDDING_API_KEY está vazia. O SDK exige um valor não
+# nulo para ser construído; em provedores locais (Ollama) ele é ignorado.
+# Em provedores remotos a chamada volta 401 e vira a mensagem clara do .env.
+PLACEHOLDER_API_KEY = "sem-chave"
 
 
 class EmbeddingError(Exception):
@@ -38,12 +47,54 @@ def _user_message_for(status_code):
     return "Serviço de embeddings indisponível. Tente reindexar mais tarde."
 
 
+def _status_of(error):
+    """Status HTTP de uma exceção do SDK (None em falha de rede/timeout)."""
+    return getattr(error, "status_code", None)
+
+
+def _is_retryable(error):
+    """Repete em falha de rede, 429 (rate limit) e 5xx. 4xx é definitivo."""
+    if isinstance(error, openai.APIConnectionError):
+        return True
+    status = _status_of(error)
+    return status == 429 or (status is not None and status >= 500)
+
+
+# Cliente reutilizado entre chamadas (pools de conexão do httpx). A chave evita
+# reconstruir quando o .env muda em runtime (ex.: testes com override_settings).
+_client = None
+_client_key = None
+
+
+def _get_client():
+    """Cliente do SDK para o endpoint/timeout configurados no settings."""
+    global _client, _client_key
+
+    key = (settings.EMBEDDING_BASE_URL, settings.EMBEDDING_API_KEY, settings.EMBEDDING_TIMEOUT)
+    if _client_key != key:
+        # max_retries=0: o retry é feito aqui, para registrar latência e erros.
+        _client = OpenAI(
+            api_key=settings.EMBEDDING_API_KEY or PLACEHOLDER_API_KEY,
+            base_url=settings.EMBEDDING_BASE_URL,
+            timeout=settings.EMBEDDING_TIMEOUT,
+            max_retries=0,
+        )
+        _client_key = key
+    return _client
+
+
 def embed_texts(texts):
     """Retorna um vetor (lista de floats) para cada texto recebido.
 
     Os textos são enviados em lotes de `EMBEDDING_BATCH_SIZE`, com retry e
     backoff exponencial em falhas transitórias (rede, 429, 5xx).
     """
+    if not texts:
+        return []
+    if any(not str(text).strip() for text in texts):
+        # Rejeita antes de gastar uma chamada à API com entrada inválida.
+        raise EmbeddingError("Não é possível vetorizar um texto vazio.")
+
     vectors = []
     batch_size = settings.EMBEDDING_BATCH_SIZE
     for start in range(0, len(texts), batch_size):
@@ -97,43 +148,32 @@ def embed_document(document, texts=None):
 def _post_embeddings(batch):
     """Chama a API de embeddings uma vez por lote, com retry e backoff.
 
-    Repete em erro de rede, 429 (rate limit) e 5xx. Erros 4xx (ex.: chave
+    Repete em falha de rede, 429 (rate limit) e 5xx. Erros 4xx (ex.: chave
     inválida) são definitivos e interrompem as tentativas.
-    """
-    url = settings.EMBEDDING_BASE_URL.rstrip("/") + "/embeddings"
-    headers = {"Content-Type": "application/json"}
-    if settings.EMBEDDING_API_KEY:
-        headers["Authorization"] = f"Bearer {settings.EMBEDDING_API_KEY}"
-    payload = {
-        "model": settings.EMBEDDING_MODEL,
-        "input": batch,
-        "dimensions": settings.EMBEDDING_DIMENSIONS,
-    }
 
+    Devolve o payload no formato da API ({"data": [...]}) para que
+    `_extract_vectors` valide a resposta igual para qualquer provedor.
+    """
     attempts = settings.EMBEDDING_MAX_RETRIES + 1
     last_error = "erro desconhecido"
     last_status = None
 
     for attempt in range(attempts):
         try:
-            response = requests.post(
-                url,
-                json=payload,
-                headers=headers,
-                timeout=settings.EMBEDDING_TIMEOUT,
+            response = _get_client().embeddings.create(
+                model=settings.EMBEDDING_MODEL,
+                input=batch,
+                # A coluna do pgvector tem tipo fixo: sem este parâmetro o
+                # modelo devolveria 1536 e o INSERT seria rejeitado.
+                dimensions=settings.EMBEDDING_DIMENSIONS,
             )
-        except requests.RequestException as exc:
-            last_error, retryable = str(exc), True
+        except Exception as exc:
+            last_status = _status_of(exc)
+            # Trunca para não logar resposta inteira (RN08).
+            last_error = (str(exc) or type(exc).__name__)[:300]
+            retryable = _is_retryable(exc)
         else:
-            last_status = response.status_code
-            if response.status_code == 200:
-                try:
-                    return response.json()
-                except ValueError as exc:
-                    last_error, retryable = f"resposta sem JSON válido ({exc})", True
-            else:
-                last_error = f"HTTP {response.status_code}: {response.text[:300]}"
-                retryable = response.status_code == 429 or response.status_code >= 500
+            return response.model_dump()
 
         if not retryable:
             break

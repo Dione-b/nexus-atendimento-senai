@@ -18,7 +18,8 @@ from apps.feedback.models import Feedback
 
 from .models import GuardrailEvent, ResponseMetric
 
-ERROR_OUTCOMES = (ResponseMetric.Outcome.FALLBACK, ResponseMetric.Outcome.RETRIEVAL_ERROR)
+# Falha do LLM ou da busca: o pipeline responde com a mensagem de fallback.
+ERROR_OUTCOMES = (ResponseMetric.Outcome.FALLBACK,)
 
 # Nota mínima (1 a 5) para uma avaliação contar como positiva.
 POSITIVE_RATING = 4
@@ -81,11 +82,11 @@ def summarize(days: int) -> dict:
     desde = timezone.now() - timedelta(days=days)
     metricas = list(
         ResponseMetric.objects.filter(created_at__gte=desde).values(
-            "outcome", "retrieval_ms", "llm_ms", "total_ms", "cost_usd"
+            "outcome", "retrieval_ms", "llm_ms", "latency_ms", "cost_usd"
         )
     )
 
-    total = [m["total_ms"] for m in metricas]
+    total = [m["latency_ms"] for m in metricas]
     llm = [m["llm_ms"] for m in metricas if m["llm_ms"] is not None]
     busca = [m["retrieval_ms"] for m in metricas if m["retrieval_ms"] is not None]
     erros = sum(1 for m in metricas if m["outcome"] in ERROR_OUTCOMES)
@@ -126,7 +127,7 @@ def summarize(days: int) -> dict:
         "responses": len(metricas),
         "indicators": indicadores,
         "averages": {
-            "total_ms": _average(total),
+            "latency_ms": _average(total),
             "llm_ms": _average(llm),
             "retrieval_ms": _average(busca),
         },

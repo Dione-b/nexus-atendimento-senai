@@ -23,12 +23,13 @@ class GuardrailEventAdmin(admin.ModelAdmin):
 
 @admin.register(ResponseMetric, site=nexus_admin_site)
 class ResponseMetricAdmin(admin.ModelAdmin):
-    """Consulta das métricas de cada resposta (US22 — issue #29)."""
+    """Consulta das métricas de cada resposta (US22 — issues #23 e #29)."""
 
     list_display = (
         "id",
+        "channel",
         "outcome",
-        "total_ms",
+        "latency_ms",
         "retrieval_ms",
         "llm_ms",
         "input_tokens",
@@ -36,7 +37,7 @@ class ResponseMetricAdmin(admin.ModelAdmin):
         "cost_usd",
         "created_at",
     )
-    list_filter = ("outcome", "created_at")
+    list_filter = ("channel", "outcome", "created_at")
     readonly_fields = [field.name for field in ResponseMetric._meta.fields]
 
     def has_add_permission(self, request):

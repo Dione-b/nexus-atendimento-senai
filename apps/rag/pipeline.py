@@ -11,7 +11,8 @@ Este módulo é o ponto único de entrada de uma pergunta até a resposta:
    perguntas factuais (RN03);
 4. audita a interação completa: mensagens da conversa e cada trecho
    enviado ao LLM com a similaridade (RN09);
-5. registra latência, tokens e custo estimado da resposta (issue #29).
+5. registra latência total e por etapa, tokens e custo estimado da
+   resposta (issues #23 e #29).
 
 As views Web (issue #15) e o bot do Telegram (issue #19) chamam esta mesma
 função — nenhum canal possui pipeline próprio (RN06).
@@ -22,14 +23,14 @@ from __future__ import annotations
 import logging
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.conf import settings
 from django.db import transaction
 
 from apps.conversations.models import Conversation, Message
 from apps.monitoring.metrics import estimate_cost
-from apps.monitoring.models import ResponseMetric
+from apps.monitoring.models import ProcessingEvent, ResponseMetric
 from apps.rag.models import Retrieval
 
 from . import generator, guardrails, retriever
@@ -69,6 +70,8 @@ class PipelineResult:
     insufficient: bool  # True = aviso de conhecimento insuficiente (RN04)
     fallback: bool  # True = falha do LLM tratada sem dados internos (seção 13)
     blocked: bool = False  # True = guardrail bloqueou a pergunta (issue #21)
+    # Resposta gravada na conversa, para ligar a métrica a ela (issue #29).
+    message_id: int | None = field(default=None, compare=False)
 
 
 def answer_question(question: str, conversation: Conversation) -> PipelineResult:
@@ -76,11 +79,67 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
 
     `conversation` já existe (criada pela view Web ou pelo Telegram) e
     determina apenas onde as mensagens são auditadas — o processamento é o
-    mesmo para todos os canais (RN06).
+    mesmo para todos os canais (RN06). Cada passagem também persiste
+    latência e resultado em ``ResponseMetric`` (issue #23 — métricas por
+    canal e observabilidade), com as latências por etapa, os tokens e o
+    custo estimado (issue #29).
     """
-    inicio = time.monotonic()
-    Outcome = ResponseMetric.Outcome
+    started = time.monotonic()
+    # Preenchido durante o processamento: tempo da busca e resultado do LLM.
+    medidas = {"retrieval_ms": None, "generation": None}
+    result = _process_question(question, conversation, medidas)
+    _record_metric(conversation, result, started, medidas)
+    return result
 
+
+def _record_metric(conversation, result, started, medidas) -> None:
+    """Grava a métrica da resposta (issues #23 e #29).
+
+    Uma falha aqui nunca impede o cliente de receber a resposta: o erro
+    fica no log e o atendimento segue.
+    """
+    generation = medidas["generation"]
+    input_tokens = generation.input_tokens if generation else None
+    output_tokens = generation.output_tokens if generation else None
+    try:
+        # Savepoint: um erro de banco aqui não invalida a transação externa.
+        with transaction.atomic():
+            ResponseMetric.objects.create(
+                channel=conversation.channel,
+                outcome=_metric_outcome(result),
+                latency_ms=_elapsed_ms(started),
+                message_id=result.message_id,
+                conversation=conversation,
+                retrieval_ms=medidas["retrieval_ms"],
+                llm_ms=generation.latency_ms if generation else None,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cost_usd=estimate_cost(input_tokens, output_tokens),
+            )
+    except Exception:
+        logger.exception("metrica_nao_registrada")
+
+
+def _elapsed_ms(started: float) -> int:
+    """Milissegundos decorridos desde `started` (time.monotonic)."""
+    return int((time.monotonic() - started) * 1000)
+
+
+def _metric_outcome(result: PipelineResult) -> str:
+    """Classifica o resultado do pipeline para a métrica (issue #23)."""
+    if result.blocked:
+        return ResponseMetric.Outcome.BLOCKED
+    if result.insufficient:
+        return ResponseMetric.Outcome.INSUFFICIENT
+    if result.fallback:
+        return ResponseMetric.Outcome.FALLBACK
+    return ResponseMetric.Outcome.OK
+
+
+def _process_question(
+    question: str, conversation: Conversation, medidas: dict
+) -> PipelineResult:
+    """Núcleo do pipeline: guardrails, busca, contexto e geração (RN09)."""
     # Histórico anterior à pergunta atual: o LLM recebe as últimas mensagens
     # para manter o contexto da conversa (o generator limita a quantidade).
     history = [
@@ -108,33 +167,29 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         guardrails.record(
             veredito.kind, veredito.detail, question, conversation=conversation
         )
-        return _reply(
-            conversation, veredito.message, [],
-            blocked=True, outcome=Outcome.BLOCKED, started=inicio,
-        )
+        return _reply(conversation, veredito.message, [], blocked=True)
 
     inicio_busca = time.monotonic()
     try:
         chunks = retriever.retrieve(question)
-    except RetrievalError:
-        # Busca indisponível (embeddings/banco): mensagem amigável,
-        # sem expor dados internos (seção 13 do README).
+    except RetrievalError as exc:
+        medidas["retrieval_ms"] = _elapsed_ms(inicio_busca)
+        # Busca indisponível (embeddings/banco): mensagem amigável, sem
+        # expor dados internos (seção 13 do README). A falha fica
+        # registrada para o painel de falhas (US22).
         logger.exception("recuperacao_falhou pergunta=%r", question)
-        return _reply(
-            conversation, generator.FALLBACK_MESSAGE, [],
-            fallback=True, outcome=Outcome.RETRIEVAL_ERROR, started=inicio,
-            retrieval_ms=_elapsed_ms(inicio_busca),
+        ProcessingEvent.objects.create(
+            kind=ProcessingEvent.Kind.EMBEDDING_ERROR,
+            detail=str(exc)[:2000],
+            conversation=conversation,
         )
-    retrieval_ms = _elapsed_ms(inicio_busca)
+        return _reply(conversation, generator.FALLBACK_MESSAGE, [], fallback=True)
+    medidas["retrieval_ms"] = _elapsed_ms(inicio_busca)
 
     if not chunks:
         # Nenhum trecho acima do limiar (US17, RN04): aviso explícito,
         # sem chamar o LLM — o sistema admite que não sabe a resposta.
-        return _reply(
-            conversation, _insufficient_message(), [],
-            insufficient=True, outcome=Outcome.INSUFFICIENT, started=inicio,
-            retrieval_ms=retrieval_ms,
-        )
+        return _reply(conversation, _insufficient_message(), [], insufficient=True)
 
     # Só os trechos que cabem no limite seguem adiante: são eles que o LLM
     # recebe, que viram fontes [Fonte N] e que ficam auditados (RN09).
@@ -144,6 +199,17 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
         for chunk in chunks
     ]
     result = generator.generate_answer(question, context, history)
+    medidas["generation"] = result
+    if result.fallback:
+        # LLM indisponível: registro para o painel de falhas (US22).
+        ProcessingEvent.objects.create(
+            kind=ProcessingEvent.Kind.LLM_ERROR,
+            detail=(
+                f"modelo={result.model} tentativas={result.attempts} "
+                f"latencia_ms={result.latency_ms}"
+            ),
+            conversation=conversation,
+        )
 
     # Filtro de saída (RN08): nenhuma informação sensível chega ao cliente.
     texto, sensiveis = guardrails.sanitize_output(result.text)
@@ -156,14 +222,7 @@ def answer_question(question: str, conversation: Conversation) -> PipelineResult
             conversation=conversation,
         )
 
-    return _reply(
-        conversation, texto, chunks,
-        fallback=result.fallback,
-        outcome=Outcome.FALLBACK if result.fallback else Outcome.OK,
-        started=inicio,
-        retrieval_ms=retrieval_ms,
-        generation=result,
-    )
+    return _reply(conversation, texto, chunks, fallback=result.fallback)
 
 
 def estimate_tokens(text: str) -> int:
@@ -219,12 +278,8 @@ def _reply(
     insufficient: bool = False,
     fallback: bool = False,
     blocked: bool = False,
-    outcome: str,
-    started: float,
-    retrieval_ms: int | None = None,
-    generation: generator.GenerationResult | None = None,
 ) -> PipelineResult:
-    """Registra a resposta, as fontes (RN09) e as métricas, e monta o resultado."""
+    """Registra a resposta e as fontes recuperadas (RN09) e monta o resultado."""
     resposta = Message.objects.create(
         conversation=conversation,
         role=Message.Role.ASSISTANT,
@@ -243,8 +298,6 @@ def _reply(
         ]
     )
 
-    _record_metric(conversation, resposta, outcome, started, retrieval_ms, generation)
-
     sources = [
         Source(
             document=chunk["source"],
@@ -260,38 +313,8 @@ def _reply(
         insufficient=insufficient,
         fallback=fallback,
         blocked=blocked,
+        message_id=resposta.pk,
     )
-
-
-def _elapsed_ms(started: float) -> int:
-    """Milissegundos decorridos desde `started` (time.monotonic)."""
-    return int((time.monotonic() - started) * 1000)
-
-
-def _record_metric(conversation, message, outcome, started, retrieval_ms, generation):
-    """Grava latência, tokens e custo da resposta (issue #29).
-
-    Uma falha aqui nunca impede o cliente de receber a resposta: o erro
-    fica no log e o atendimento segue.
-    """
-    input_tokens = generation.input_tokens if generation else None
-    output_tokens = generation.output_tokens if generation else None
-    try:
-        # Savepoint: um erro de banco aqui não invalida a transação externa.
-        with transaction.atomic():
-            ResponseMetric.objects.create(
-                message=message,
-                conversation=conversation,
-                outcome=outcome,
-                retrieval_ms=retrieval_ms,
-                llm_ms=generation.latency_ms if generation else None,
-                total_ms=_elapsed_ms(started),
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                cost_usd=estimate_cost(input_tokens, output_tokens),
-            )
-    except Exception:
-        logger.exception("metrica_nao_registrada resultado=%s", outcome)
 
 
 def _insufficient_message() -> str:

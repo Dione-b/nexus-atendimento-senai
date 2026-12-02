@@ -8,10 +8,12 @@ import shutil
 import tempfile
 from unittest import mock
 
+import httpx2
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from openai import APIStatusError, AuthenticationError, RateLimitError
 
 from apps.accounts.models import User
 from apps.knowledge.models import Document
@@ -20,17 +22,33 @@ from apps.rag.retriever import searchable_chunks
 
 TEXTO = ("Política de devolução: o cliente pode devolver em até 7 dias. " * 30).encode()
 
+# Exceção do SDK correspondente a cada status HTTP testado.
+_EXCECOES = {
+    401: AuthenticationError,
+    429: RateLimitError,
+}
 
-def _fake_post(url, json, **kwargs):
-    """Responde à API de embeddings com um vetor por texto enviado."""
-    response = mock.Mock(status_code=200)
-    response.json.return_value = {
+
+def _fake_create(**kwargs):
+    """Responde com um vetor por texto enviado (formato devolvido pelo SDK)."""
+    response = mock.Mock()
+    response.model_dump.return_value = {
         "data": [
             {"index": i, "embedding": [0.1] * settings.EMBEDDING_DIMENSIONS}
-            for i in range(len(json["input"]))
+            for i in range(len(kwargs["input"]))
         ]
     }
     return response
+
+
+def _fake_error(status_code, text="erro"):
+    """Exceção do SDK com o status HTTP informado (401, 429, 503...)."""
+    requisicao = httpx2.Request(
+        "POST", settings.EMBEDDING_BASE_URL.rstrip("/") + "/embeddings"
+    )
+    resposta = httpx2.Response(status_code, request=requisicao, text=text)
+    classe = _EXCECOES.get(status_code, APIStatusError)
+    return classe(text, response=resposta, body=None)
 
 
 class BaseIngestaoTestCase(TestCase):
@@ -46,8 +64,11 @@ class BaseIngestaoTestCase(TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.media_root, ignore_errors=True)
 
     def setUp(self):
-        patcher = mock.patch("apps.rag.embeddings.requests.post", side_effect=_fake_post)
-        self.post = patcher.start()
+        cliente = mock.Mock()
+        cliente.embeddings.create.side_effect = _fake_create
+        self.post = cliente.embeddings.create
+        patcher = mock.patch("apps.rag.embeddings._get_client", return_value=cliente)
+        patcher.start()
         self.addCleanup(patcher.stop)
 
     def criar_documento(self, nome="politica.txt", conteudo=TEXTO):
@@ -70,8 +91,7 @@ class IngestDocumentTests(BaseIngestaoTestCase):
 
     def test_falha_da_api_marca_erro_sem_chunks_sem_vetor(self):
         documento = self.criar_documento()
-        self.post.side_effect = None
-        self.post.return_value = mock.Mock(status_code=401, text="unauthorized")
+        self.post.side_effect = _fake_error(401, "unauthorized")
 
         self.assertFalse(ingest_document(documento))
 

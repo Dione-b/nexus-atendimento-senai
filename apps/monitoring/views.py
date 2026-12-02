@@ -1,7 +1,7 @@
 """Views do app monitoring.
 
-- Painel administrativo (US20, US21 — issue #26): exige o papel
-  ``administrador`` (RN01).
+- Painel administrativo, métricas e falhas (US20, US21, US22 — issues #26
+  e #23): exigem o papel ``administrador`` (RN01).
 - Painel de métricas de qualidade, custo e latência e health check do
   container (issue #29 — RNF Observabilidade).
 """
@@ -21,6 +21,7 @@ from apps.feedback.models import Feedback
 from apps.knowledge.models import Document
 
 from .metrics import summarize
+from .models import ProcessingEvent, ResponseMetric
 
 logger = logging.getLogger("apps.monitoring")
 
@@ -70,6 +71,8 @@ def health(request):
 
 
 LIMITE_ATENDIMENTOS_RECENTES = 10
+LIMITE_FALHAS_RECENTES = 100
+LIMITE_DOCUMENTOS_ERRO = 50
 
 
 def _calcular_metricas_dashboard() -> dict:
@@ -129,6 +132,28 @@ def _calcular_metricas_dashboard() -> dict:
     total_admins = User.objects.filter(role=User.Role.ADMINISTRADOR).count()
     total_clientes = User.objects.filter(role=User.Role.CLIENTE).count()
 
+    # Distribuição das notas 1–5 (issue #23 — US23, agregação de avaliações).
+    notas = dict(
+        Feedback.objects.values_list("rating")
+        .annotate(total=Count("id"))
+        .order_by("rating")
+    )
+    feedback_por_nota = {nota: notas.get(nota, 0) for nota in range(1, 6)}
+
+    # Métricas básicas por canal (issue #23 — tarefa 4, Observabilidade).
+    metricas_canal = {}
+    for valor, rotulo in Conversation.Channel.choices:
+        respostas = ResponseMetric.objects.filter(channel=valor)
+        media = respostas.aggregate(media=Avg("latency_ms"))["media"]
+        metricas_canal[valor] = {
+            "rotulo": rotulo,
+            "respostas": respostas.count(),
+            "falhas": respostas.filter(
+                outcome=ResponseMetric.Outcome.FALLBACK
+            ).count(),
+            "latencia_media": round(media) if media is not None else 0,
+        }
+
     return {
         "total_conversas": total_conversas,
         "conversas_web": conversas_web,
@@ -146,6 +171,8 @@ def _calcular_metricas_dashboard() -> dict:
         "total_usuarios": total_usuarios,
         "total_admins": total_admins,
         "total_clientes": total_clientes,
+        "feedback_por_nota": feedback_por_nota,
+        "metricas_canal": metricas_canal,
     }
 
 
@@ -170,3 +197,46 @@ def dashboard_index(request):
             "atendimentos_recentes": atendimentos_recentes,
         },
     )
+
+
+@administrador_required
+def failures_list(request):
+    """Painel de falhas de processamento (issue #23 — US22).
+
+    Mostra os erros de LLM e de embeddings registrados pelo pipeline em
+    tempo real (AC: a falha fica visível em até 1 minuto) e os documentos
+    com falha de indexação. Filtro opcional por ``?tipo=``.
+    """
+    tipo = request.GET.get("tipo", "")
+    if tipo not in ProcessingEvent.Kind.values:
+        tipo = ""
+
+    eventos = ProcessingEvent.objects.select_related("conversation")
+    if tipo:
+        eventos = eventos.filter(kind=tipo)
+
+    contagem = {
+        item["kind"]: item["total"]
+        for item in ProcessingEvent.objects.values("kind").annotate(
+            total=Count("id")
+        )
+    }
+    total_documentos_erro = Document.objects.filter(
+        status=Document.Status.ERRO
+    ).count()
+
+    contexto = {
+        "eventos": eventos[:LIMITE_FALHAS_RECENTES],
+        "tipos": ProcessingEvent.Kind.choices,
+        "tipo_selecionado": tipo,
+        "falhas_llm": contagem.get(ProcessingEvent.Kind.LLM_ERROR, 0),
+        "falhas_embedding": contagem.get(
+            ProcessingEvent.Kind.EMBEDDING_ERROR, 0
+        ),
+        "total_falhas": sum(contagem.values()),
+        "documentos_erro": Document.objects.filter(
+            status=Document.Status.ERRO
+        )[:LIMITE_DOCUMENTOS_ERRO],
+        "total_documentos_erro": total_documentos_erro,
+    }
+    return render(request, "dashboard/failures.html", contexto)

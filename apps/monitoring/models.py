@@ -4,11 +4,15 @@
 sensíveis removidas das respostas (issue #21 — US18, RN08, RN10), para o
 administrador consultar (auditoria ligada a RN09 e US24).
 
-``ResponseMetric`` guarda latência, tokens e custo estimado de cada
-resposta do pipeline RAG (issue #29 — RNF Observabilidade e Desempenho).
+``ProcessingEvent`` e ``ResponseMetric`` persistem falhas e métricas do
+pipeline (issue #23 — US22, RNF Observabilidade). A issue #29 acrescentou
+à ``ResponseMetric`` as latências por etapa (busca e LLM), os tokens e o
+custo estimado de cada resposta (RNF Desempenho).
 """
 
 from django.db import models
+
+from apps.conversations.models import Conversation
 
 
 class GuardrailEvent(models.Model):
@@ -50,16 +54,71 @@ class GuardrailEvent(models.Model):
         return f"{self.get_kind_display()} #{self.pk}"
 
 
+class ProcessingEvent(models.Model):
+    """Falha de processamento durante o atendimento (US22).
+
+    Erros de LLM e de embeddings são registrados assim que acontecem, para
+    o painel de falhas exibi-los em minutos (AC da issue #23).
+    """
+
+    class Kind(models.TextChoices):
+        LLM_ERROR = "llm_error", "Erro da LLM"
+        EMBEDDING_ERROR = "embedding_error", "Erro de embeddings"
+
+    kind = models.CharField("tipo", max_length=30, choices=Kind.choices)
+    detail = models.TextField(
+        "detalhe",
+        blank=True,
+        help_text="Mensagem técnica — uso interno do administrador (RN08).",
+    )
+    conversation = models.ForeignKey(
+        "conversations.Conversation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="processing_events",
+        verbose_name="conversa",
+    )
+    created_at = models.DateTimeField("criado em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "evento de processamento"
+        verbose_name_plural = "eventos de processamento"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} #{self.pk}"
+
+
 class ResponseMetric(models.Model):
-    """Métricas de uma resposta do pipeline RAG (Web ou Telegram — RN06)."""
+    """Métrica de uma resposta do pipeline, por canal (issue #23 — tarefa 4).
+
+    Cada passagem pelo pipeline registra latência e resultado, permitindo
+    agregar desempenho e falhas por canal no painel (RNF Observabilidade).
+    """
 
     class Outcome(models.TextChoices):
-        OK = "ok", "Respondida"
+        OK = "ok", "Resposta gerada"
         INSUFFICIENT = "insufficient", "Conhecimento insuficiente"
-        FALLBACK = "fallback", "Falha do LLM"
-        BLOCKED = "blocked", "Bloqueada por guardrail"
-        RETRIEVAL_ERROR = "retrieval_error", "Falha na busca"
+        BLOCKED = "blocked", "Bloqueado por guardrail"
+        FALLBACK = "fallback", "Falha tratada"
 
+    channel = models.CharField(
+        "canal",
+        max_length=20,
+        choices=Conversation.Channel.choices,
+    )
+    outcome = models.CharField(
+        "resultado",
+        max_length=20,
+        choices=Outcome.choices,
+        default=Outcome.OK,
+    )
+    # Latência total da resposta (issue #23).
+    latency_ms = models.PositiveIntegerField("latência (ms)", default=0)
+    created_at = models.DateTimeField("criado em", auto_now_add=True, db_index=True)
+
+    # --- Detalhes por resposta (issue #29) ---
     message = models.OneToOneField(
         "conversations.Message",
         on_delete=models.SET_NULL,
@@ -76,22 +135,19 @@ class ResponseMetric(models.Model):
         related_name="metrics",
         verbose_name="conversa",
     )
-    outcome = models.CharField("resultado", max_length=20, choices=Outcome.choices)
-    # Latências em milissegundos; vazias quando a etapa não aconteceu.
+    # Latências por etapa; vazias quando a etapa não aconteceu.
     retrieval_ms = models.PositiveIntegerField("busca (ms)", null=True, blank=True)
     llm_ms = models.PositiveIntegerField("LLM (ms)", null=True, blank=True)
-    total_ms = models.PositiveIntegerField("total (ms)")
     input_tokens = models.PositiveIntegerField("tokens de entrada", null=True, blank=True)
     output_tokens = models.PositiveIntegerField("tokens de saída", null=True, blank=True)
     cost_usd = models.DecimalField(
         "custo estimado (US$)", max_digits=10, decimal_places=6, default=0
     )
-    created_at = models.DateTimeField("criado em", auto_now_add=True, db_index=True)
 
     class Meta:
         verbose_name = "métrica de resposta"
-        verbose_name_plural = "métricas de respostas"
+        verbose_name_plural = "métricas de resposta"
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.get_outcome_display()} em {self.total_ms} ms #{self.pk}"
+        return f"{self.get_channel_display()} · {self.get_outcome_display()}"
