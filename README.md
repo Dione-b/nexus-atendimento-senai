@@ -390,3 +390,29 @@ A CI (`.github/workflows/ci.yml`, GitHub Actions) roda em todo push/PR: `ruff ch
 | Avaliações positivas (nota ≥ 4)             | ≥ 70%            | `METRIC_LIMIT_POSITIVE_FEEDBACK`   |
 
 A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
+
+## **16. Execução local**
+
+Pré-requisitos: Python 3.12+, Docker Desktop (Compose v2) e, apenas para o webhook do Telegram, uma conta ngrok.
+
+**Primeira execução**
+
+1. `cp .env.example .env` e preencha os valores (as chaves ficam só no `.env`, que nunca é versionado).
+2. `pip install -r requirements.txt`
+3. `docker compose up -d db` — sobe o PostgreSQL com pgvector.
+4. `python manage.py migrate`
+5. `python manage.py runserver` — aplicação em http://localhost:8000.
+
+**Webhook do Telegram em desenvolvimento (issue #53)**
+
+O `api.telegram.org` precisa de uma URL pública para entregar as mensagens. Em desenvolvimento isso é resolvido pelo serviço `ngrok` do `docker-compose.yml` (perfil `tooling`), que encaminha o tráfego do túnel para a porta 8000 da máquina local (`runserver` ou container `web`). Em produção o webhook aponta para um domínio próprio (issue #29) — o ngrok é ferramenta de desenvolvimento apenas.
+
+1. Crie o bot com o @BotFather (guia em `apps/telegram/README.md`) e preencha no `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` e `NGROK_AUTHTOKEN`.
+2. (Recomendado) Defina `NGROK_DOMAIN` com o domínio estático gratuito do ngrok e inclua esse domínio em `DJANGO_ALLOWED_HOSTS` — sem domínio estático a URL efêmera muda a cada subida.
+3. `docker compose --profile tooling up -d db ngrok` — sobe banco + túnel ngrok. O perfil padrão (`docker compose up -d`) não inclui o ngrok: CI e produção não são afetados. (Para subir tudo de uma vez: `docker compose --profile tooling up -d --build` e pule o passo 4 — nesse caso não use `runserver`, pois o container `web` já ocupa a porta 8000.)
+4. `python manage.py runserver` — o túnel encaminha para a porta 8000 da máquina local.
+5. `python manage.py telegram_webhook set` — registra o webhook (`setWebhook`) com a URL do túnel (ou `TELEGRAM_WEBHOOK_URL`) e o `secret_token`.
+6. Envie uma mensagem ao bot: ela chega em `POST /telegram/webhook/`, que valida o cabeçalho `X-Telegram-Bot-Api-Secret-Token` e responde 200 (o processamento pelo RAG é a issue #18).
+7. `python manage.py telegram_webhook info` mostra o status (`getWebhookInfo`); `python manage.py telegram_webhook delete` remove o webhook.
+
+A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina local), usada pelo comando para descobrir a URL efêmera do túnel. `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` e `NGROK_AUTHTOKEN` vivem apenas no `.env` (RNF Portabilidade e Privacidade).

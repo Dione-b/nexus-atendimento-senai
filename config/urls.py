@@ -11,6 +11,7 @@ from django.urls import include, path
 
 from apps.accounts.admin_site import nexus_admin_site
 from apps.monitoring.views import health
+from apps.telegram.views import webhook as telegram_webhook
 
 urlpatterns = [
     # Health check do container e do monitoramento (issue #29).
@@ -31,6 +32,9 @@ urlpatterns = [
     path("conversas/", include("apps.conversations.urls", namespace="conversations")),
     # Avaliação das respostas (Sprint 04 — US05, issue #16).
     path("feedback/", include("apps.feedback.urls", namespace="feedback")),
+    # Webhook do Telegram (Sprint 05 — issues #18 e #53): recebe as mensagens
+    # encaminhadas pelo api.telegram.org após o registro via telegram_webhook.
+    path("telegram/webhook/", telegram_webhook, name="telegram_webhook"),
     # As demais rotas serão incluídas nas próximas sprints.
 ]
 

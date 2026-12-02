@@ -4,6 +4,7 @@
 #
 # Só o banco (desenvolvimento local):  docker compose up -d db
 # Banco + aplicação (gunicorn):         docker compose up -d --build
+# Túnel ngrok do webhook (dev, issue #53): docker compose --profile tooling up -d
 # As credenciais e chaves vêm do arquivo .env (veja o .env.example).
 
 services:
@@ -56,6 +57,43 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # Túnel ngrok: expõe a porta 8000 da máquina local (runserver ou container
+  # `web`) para o api.telegram.org entregar as mensagens no webhook (issue #53).
+  # Ferramenta de desenvolvimento apenas — em produção o webhook aponta para
+  # um domínio próprio (issue #29).
+  # Fora do stack padrão: só sobe com `--profile tooling`, então CI e produção
+  # (que usam `docker compose up`) não são afetados.
+  ngrok:
+    image: ngrok/ngrok:3
+    container_name: nexus-ngrok
+    profiles:
+      - tooling
+    restart: unless-stopped
+    # A imagem oficial entra por um entrypoint próprio; usamos o shell para
+    # aplicar o domínio estático (NGROK_DOMAIN) apenas quando ele existir.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        case "$$NGROK_DOMAIN" in
+          "")                set -- ;;
+          http://*|https://*) set -- --url "$$NGROK_DOMAIN" ;;
+          *)                 set -- --url "https://$$NGROK_DOMAIN" ;;
+        esac
+        exec ngrok --config=/var/lib/ngrok/ngrok.yml http host.docker.internal:8000 "$@"
+    environment:
+      # Token da conta ngrok: lido pelo próprio agente (configuração portável).
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      # Domínio estático (ex.: abc123.ngrok-free.app); vazio = URL efêmera.
+      NGROK_DOMAIN: ${NGROK_DOMAIN:-}
+    extra_hosts:
+      # No Linux o host.docker.internal não existe nativamente; host-gateway
+      # resolve para a máquina que roda o Docker (Windows/Mac já resolvem).
+      - "host.docker.internal:host-gateway"
+    ports:
+      # API local do agente (descoberta da URL do túnel) só na máquina local.
+      - "127.0.0.1:4040:4040"
 
 volumes:
   nexus_db_data:
