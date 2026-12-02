@@ -10,17 +10,22 @@
 </head>
 <body>
     <header class="site-header">
-        <a href="/" class="site-header__brand">Nexus Atendimento</a>
+        <a href="{% url 'home' %}" class="site-header__brand">Nexus Atendimento</a>
         <nav class="site-nav" aria-label="Principal">
             {% if request.user.is_authenticated and request.user.is_active %}
+                <a href="{% url 'conversations:conversation_list' %}">Conversas</a>
                 {% if request.user.is_administrator or request.user.is_superuser %}
                     <a href="{% url 'monitoring:dashboard' %}">Painel</a>
                     <a href="{% url 'conversations_admin:admin_list' %}">Atendimentos</a>
                     <a href="{% url 'knowledge:document_list' %}">Base de conhecimento</a>
                     <a href="{% url 'accounts:user_list' %}">Usuários</a>
                 {% endif %}
+                <form class="site-nav__sair" method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="site-nav__sair-botao">Sair</button>
+                </form>
             {% else %}
-                <a href="{% url 'knowledge:document_list' %}">Base de conhecimento</a>
+                <a href="{% url 'login' %}">Entrar</a>
             {% endif %}
         </nav>
     </header>

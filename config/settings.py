@@ -378,6 +378,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Usuario proprio da plataforma (cliente/administrador).
 AUTH_USER_MODEL = "accounts.User"
 
+# Entrada do atendimento Web (issue #52 — US01, US03): login de cliente
+# fora do Django Admin. @login_required redireciona para "login".
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "conversations:conversation_list"
+LOGOUT_REDIRECT_URL = "home"
+
 # ---------------------------------------------------------------------
 # Logging (RNF — Observabilidade: logs, erros e métricas)
 # ---------------------------------------------------------------------

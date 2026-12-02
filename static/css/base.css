@@ -161,6 +161,7 @@ h2 {
 }
 
 .campo input[type="text"],
+input[type="password"],
 .campo input[type="file"] {
     width: 100%;
     padding: var(--space-sm);
@@ -722,6 +723,44 @@ select:focus-visible,
 summary:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+}
+
+/* Página inicial: entrada do atendimento (issue #52). */
+.hero {
+    display: grid;
+    gap: var(--space-md);
+    justify-items: start;
+    padding-block: var(--space-xl);
+}
+
+.hero__titulo {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    line-height: 1.2;
+}
+
+.hero__descricao {
+    max-width: 40rem;
+    font-size: var(--font-size-lg);
+    color: var(--color-text-muted);
+}
+
+/* Menu: "Sair" como item de navegação (login fora do admin, issue #52). */
+.site-nav__sair {
+    display: inline;
+}
+
+.site-nav__sair-botao {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font-size: inherit;
+    cursor: pointer;
+    margin-right: var(--space-md);
+}
+
+.site-nav__sair-botao:hover {
+    color: var(--color-primary-dark);
 }
 
 /* --------------------------------------------------------------------------

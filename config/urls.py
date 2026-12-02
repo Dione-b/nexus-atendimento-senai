@@ -7,13 +7,24 @@ a RN01 (somente administradores).
 
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import include, path
 
 from apps.accounts.admin_site import nexus_admin_site
 from apps.monitoring.views import health
 from apps.telegram.views import webhook as telegram_webhook
+from config.views import home
 
 urlpatterns = [
+    # Entrada do atendimento Web (issue #52 — US01, US03): página inicial
+    # com apresentação/CTA e login do cliente fora do Django Admin.
+    path("", home, name="home"),
+    path(
+        "accounts/login/",
+        LoginView.as_view(template_name="registration/login.html"),
+        name="login",
+    ),
+    path("accounts/logout/", LogoutView.as_view(), name="logout"),
     # Health check do container e do monitoramento (issue #29).
     path("health/", health, name="health"),
     # Django Admin (Sprint 01 — issue #4): também serve de login para o
