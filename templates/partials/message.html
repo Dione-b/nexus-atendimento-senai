@@ -33,6 +33,7 @@
         {% if request.user.is_authenticated and mensagem.conversation.user_id == request.user.id %}
             {% load feedback_tags %}
             {% feedback_form mensagem as form %}
+            {% avaliacao_existente mensagem as avaliacao %}
             {% include "partials/feedback_form.html" %}
         {% endif %}
     {% endif %}
