@@ -263,9 +263,9 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 Progresso do projeto
 
-# **64%**
+# **68%**
 
-16 de 25 tarefas
+17 de 25 tarefas
 
 **Sprint 01 — Fundação**
 
@@ -329,7 +329,7 @@ Reutilizar pipeline RAG
 
 **Sprint 06 — Segurança e qualidade**
 
-2/5
+3/5
 
 Implementar guardrails
 
@@ -488,9 +488,14 @@ Abra <http://127.0.0.1:8000>:
 Após subir, cadastre um documento em `/base-conhecimento/` — ele é indexado
 automaticamente (seção 7) e já pode ser consultado no chat.
 
+**Canal Telegram (opcional):** preencha `TELEGRAM_BOT_TOKEN` na `.env`
+(sigas [`apps/telegram/README.md`](apps/telegram/README.md)) e, em um segundo
+terminal, rode `python manage.py run_telegram_bot`. Sem o token, o bot não
+sobe e só o chat Web fica ativo.
+
 ### **16.3 Variáveis de ambiente**
 
-Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (35 no
+Todas as variáveis lidas pela aplicação, alinhadas ao `.env.example` (42 no
 total — o arquivo e o código estão em sincronia). **Nenhuma outra é lida.**
 Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 (RNF Portabilidade).
@@ -570,6 +575,18 @@ Toda configuração é portável: mudou a necessidade, mexe só na `.env`
 | `GUARDRAIL_EXTRA_IN_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **dentro** do escopo |
 | `GUARDRAIL_EXTRA_OUT_OF_SCOPE_TERMS` | vazio | termos extras, separados por vírgula, **fora** do escopo (recusado antes do LLM) |
 
+**Telegram**
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | vazio | token do @BotFather — **obrigatório para ativar o canal**; nunca versione |
+| `TELEGRAM_API_BASE_URL` | `https://api.telegram.org` | URL base da API oficial do Telegram |
+| `TELEGRAM_TIMEOUT` | `10` | limite das requisições HTTP à API, em segundos |
+| `TELEGRAM_POLLING_TIMEOUT` | `30` | limite do long polling (`getUpdates`), em segundos |
+| `TELEGRAM_WELCOME_MESSAGE` | vazio | mensagem de `/start`; vazio usa o padrão do código |
+| `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade em minutos que encerra a sessão (issue #19) |
+| `TELEGRAM_HISTORY_MAX_MESSAGES` | `10` | mensagens exibidas pelo comando `/historico` |
+
 ### **16.4 Provedores de LLM e embeddings**
 
 Os dois provedores são trocáveis **apenas pela `.env`** — nenhuma mudança de
@@ -581,7 +598,9 @@ código (RNF Portabilidade). As decisões estão em
 `ANTHROPIC_MODEL`. Sem chave válida, toda pergunta devolve
 `LLM_FALLBACK_MESSAGE` — o restante do sistema continua funcionando.
 
-**Embeddings (seção 1.3)** — qualquer API no padrão OpenAI:
+**Embeddings (seção 1.3)** — qualquer API no padrão OpenAI. A implementação
+usa o SDK oficial `openai` (issue #7), que conversa com qualquer provedor
+compatível:
 
 | Provedor | `EMBEDDING_BASE_URL` | `EMBEDDING_MODEL` | `EMBEDDING_API_KEY` | Dimensão |
 | --- | --- | --- | --- | --- |
@@ -596,23 +615,34 @@ código (RNF Portabilidade). As decisões estão em
 
 ### **16.5 Bot do Telegram**
 
-**Ainda não faz parte do código desta branch** (issue #17, PR #55 aberto —
-Sprint 05). Enquanto o PR não for mesclado, não existe `TELEGRAM_BOT_TOKEN`
-nem qualquer variável `TELEGRAM_*` em `.env.example`, e o app
-`apps/telegram/` contém apenas estrutura vazia.
+O bot do Telegram está implementado (Sprint 05 — issues #17 e #19, US06–US09)
+e segue o **mesmo pipeline RAG** do chat Web (`pipeline.answer_question()`,
+RN06, issue #20).
 
-Quando a Sprint 05 for implementada, a configuração será:
+**O guia completo de criação e validação do bot está em
+[`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
+com o [@BotFather](https://t.me/BotFather) para obter o token.
 
-1. Criar o bot com o [@BotFather](https://t.me/BotFather) no Telegram e copiar
-   o token recebido.
-2. Colocar esse token na `.env` (a variável será documentada aqui e no
-   `.env.example` junto com o código que a lê).
-3. Definir o modo de recebimento de mensagens (webhook ou polling), que será
-   parte da issue #18.
+Resumo da configuração (7 variáveis, todas no `.env.example`):
 
-O bot **não terá pipeline próprio**: ele chamará a mesma
-`pipeline.answer_question()` usada pela Web (RN06, issue #20). Até lá, o
-atendimento funciona apenas pelo chat em `/conversas/`.
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | vazio | token do @BotFather — **obrigatório para usar o canal**; nunca versione |
+| `TELEGRAM_API_BASE_URL` | `https://api.telegram.org` | URL base da API oficial |
+| `TELEGRAM_TIMEOUT` | `10` | limite das requisições HTTP à API, em segundos |
+| `TELEGRAM_POLLING_TIMEOUT` | `30` | limite do long polling (`getUpdates`), em segundos |
+| `TELEGRAM_WELCOME_MESSAGE` | vazio | mensagem de `/start`; vazio usa o padrão do código |
+| `TELEGRAM_SESSION_TIMEOUT_MINUTES` | `30` | inatividade que encerra a sessão (issue #19) |
+| `TELEGRAM_HISTORY_MAX_MESSAGES` | `10` | mensagens exibidas pelo `/historico` |
+
+Para rodar o bot em paralelo ao servidor Web:
+
+```bash
+python manage.py run_telegram_bot
+```
+
+Sem `TELEGRAM_BOT_TOKEN`, o bot simplesmente não sobe — o chat em
+`/conversas/` continua funcionando normalmente.
 
 ### **16.6 Comandos úteis e solução de problemas**
 
@@ -634,6 +664,7 @@ atendimento funciona apenas pelo chat em `/conversas/`.
 | `connection timeout expired` ao rodar comandos ou testes | PostgreSQL de pé | `docker compose up -d` e aguardar `healthy` |
 | Testes falham em `test_database`, `test_knowledge_upload` e demais `TestCase` | eles exigem o banco real | suba o Docker antes de `python manage.py test` |
 | Toda pergunta devolve `LLM_FALLBACK_MESSAGE` | chave da Anthropic ausente ou inválida | verifique `ANTHROPIC_API_KEY` no `.env` |
+| Bot do Telegram não responde | token ausente ou processo não iniciado | `TELEGRAM_BOT_TOKEN` na `.env` e `python manage.py run_telegram_bot` (guia em `apps/telegram/README.md`) |
 | Documento fica com status `erro` | arquivo sem texto ou provedor de embeddings indisponível | veja `error_message` no admin e `docker compose logs` |
 | Busca semântica devolve nada | chunking ou embeddings nunca rodaram, ou dimensão trocou | confirme o status `indexado` e use "Reindexar" |
 | Erro de migration citando `vector` ou `hnsw` | extensão pgvector ausente | só existe no PostgreSQL — use o `docker-compose.yml` |
