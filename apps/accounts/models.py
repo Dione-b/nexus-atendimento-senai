@@ -17,6 +17,24 @@ class User(AbstractUser):
         default=Role.CLIENTE,
     )
 
+    # Identificação entre canais (issue #27): o chat privado do Telegram
+    # vinculado a esta conta. Único — um chat pertence a um só cliente (RN05).
+    telegram_chat_id = models.BigIntegerField(
+        "chat do Telegram",
+        unique=True,
+        null=True,
+        blank=True,
+    )
+    # Código aleatório mostrado na área do cliente e usado no /vincular.
+    # Não é senha: só vincula, não dá acesso a nada (RNF Privacidade).
+    telegram_link_code = models.CharField(
+        "código de vínculo",
+        max_length=12,
+        unique=True,
+        null=True,
+        blank=True,
+    )
+
     class Meta:
         verbose_name = "usuário"
         verbose_name_plural = "usuários"

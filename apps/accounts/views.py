@@ -6,10 +6,12 @@ Todas as views exigem o papel ``administrador`` (RN01).
 import logging
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from . import vinculo
 from .forms import UserRoleForm
 from .models import User
 from .permissions import administrador_required
@@ -120,3 +122,26 @@ def user_change_role(request, pk):
 
     messages.success(request, aviso)
     return redirect("accounts:user_list")
+
+
+@login_required
+def conta(request):
+    """Área mínima do cliente: conta e código de vínculo (issue #27, US01).
+
+    Mostra o código que o cliente envia no Telegram (`/vincular <código>`)
+    e se o vínculo já está feito. Não expõe o chat ID (RNF Privacidade).
+    """
+    contexto = {
+        "codigo": vinculo.obter_codigo(request.user),
+        "vinculado": request.user.telegram_chat_id is not None,
+    }
+    return render(request, "accounts/conta.html", contexto)
+
+
+@login_required
+@require_POST
+def conta_novo_codigo(request):
+    """Gera um novo código de vínculo, invalidando o anterior (issue #27)."""
+    vinculo.regenerar_codigo(request.user)
+    messages.success(request, "Novo código gerado. O anterior deixou de valer.")
+    return redirect("cliente:conta")

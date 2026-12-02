@@ -43,6 +43,24 @@ UNKNOWN_COMMAND_MESSAGE = (
     "/historico para consultar suas mensagens recentes ou envie sua dúvida diretamente."
 )
 
+LINK_USAGE_MESSAGE = (
+    "Envie /vincular <código> para conectar esta conversa à sua conta Nexus.\n"
+    "Seu código fica em “Minha conta” no site."
+)
+
+LINK_INVALID_MESSAGE = (
+    "Código inválido. Confira o código em “Minha conta” e envie novamente."
+)
+
+LINK_SUCCESS_MESSAGE = (
+    "Conta vinculada! A partir de agora este chat usa o seu perfil Nexus "
+    "e o histórico continua junto."
+)
+
+LINK_PRIVATE_ONLY_MESSAGE = (
+    "O vínculo só pode ser feito em conversa privada com o bot."
+)
+
 
 def get_welcome_message() -> str:
     """Retorna a mensagem de boas-vindas configurada ou o padrão do código."""
@@ -74,6 +92,11 @@ def is_new_command(text: str) -> bool:
 def is_history_command(text: str) -> bool:
     """Identifica o comando ``/historico`` (consultar histórico recente)."""
     return _is_command(text, "/historico")
+
+
+def is_link_command(text: str) -> bool:
+    """Identifica o comando ``/vincular`` (ligar o chat à conta — issue #27)."""
+    return _is_command(text, "/vincular")
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -121,6 +144,26 @@ def format_pipeline_reply(result: pipeline.PipelineResult) -> str:
     return _truncate(formatted, TELEGRAM_MAX_MESSAGE_LENGTH)
 
 
+def _vincular(text: str, chat: dict | None, chat_id: int, telegram_user: dict | None) -> str:
+    """Processa ``/vincular <código>`` (issue #27 — identidade entre canais).
+
+    Só aceita conversa privada: vincular um grupo ligaria a conta de todo
+    mundo a um único cliente.
+    """
+    if isinstance(chat, dict) and chat.get("type") not in (None, "private"):
+        return LINK_PRIVATE_ONLY_MESSAGE
+
+    partes = text.split(maxsplit=1)
+    codigo = partes[1].strip() if len(partes) == 2 else ""
+    if not codigo:
+        return LINK_USAGE_MESSAGE
+
+    usuario = sessions.vincular_por_codigo(chat_id, codigo, telegram_user)
+    if usuario is None:
+        return LINK_INVALID_MESSAGE
+    return LINK_SUCCESS_MESSAGE
+
+
 def handle_update(update: dict) -> bool:
     """Processa um update recebido do Telegram.
 
@@ -128,6 +171,8 @@ def handle_update(update: dict) -> bool:
     - ``/start``: envia a mensagem de boas-vindas (US06).
     - ``/novo``: encerra a sessão atual e inicia nova conversa limpa (US09).
     - ``/historico``: exibe as mensagens recentes da conversa ativa do usuário (RN05).
+    - ``/vincular``: liga o chat à conta do site pelo código de "Minha conta"
+      — identidade única nos dois canais (issue #27, RN05).
     - Demais mensagens de texto: mantém a sessão ativa por ``chat.id`` (US08) e
       encaminha a pergunta ao pipeline RAG compartilhado (RN06), anexando o
       histórico recente da conversa ao prompt.
@@ -169,6 +214,12 @@ def handle_update(update: dict) -> bool:
         recent_messages = sessions.get_recent_history(chat_id=chat_id)
         client.send_message(chat_id=chat_id, text=format_history(recent_messages))
         logger.info("Histórico (/historico) enviado para chat_id=%s.", chat_id)
+        return True
+
+    if is_link_command(clean_text):
+        reply = _vincular(clean_text, chat, chat_id, telegram_user)
+        client.send_message(chat_id=chat_id, text=reply)
+        logger.info("Comando /vincular processado para chat_id=%s.", chat_id)
         return True
 
     if clean_text.startswith("/"):

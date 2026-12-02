@@ -14,6 +14,7 @@
         <nav class="site-nav" aria-label="Principal">
             {% if request.user.is_authenticated and request.user.is_active %}
                 <a href="{% url 'conversations:conversation_list' %}">Conversas</a>
+                <a href="{% url 'cliente:conta' %}">Minha conta</a>
                 {% if request.user.is_administrator or request.user.is_superuser %}
                     <a href="{% url 'monitoring:dashboard' %}">Painel</a>
                     <a href="{% url 'conversations_admin:admin_list' %}">Atendimentos</a>
