@@ -177,7 +177,64 @@ veja a seção 16.3 e o `.env.example` (US19, RNF Portabilidade).
 
 ## **8. Modelagem de dados**
 
-\#chatgpt-mermaid-\_r_5m\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_5m\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_5m\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_5m\_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_5m\_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_5m\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_5m\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_5m\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_5m\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_5m\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_5m\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_5m\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_5m\_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_5m\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_5m\_ p{margin:0;}#chatgpt-mermaid-\_r_5m\_ .entityBox{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_5m\_ .relationshipLabelBox{fill:rgb(243, 243, 243);opacity:0.7;background-color:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_5m\_ .relationshipLabelBox rect{opacity:0.5;}#chatgpt-mermaid-\_r_5m\_ .labelBkg{background-color:rgba(243, 243, 243, 0.5);}#chatgpt-mermaid-\_r_5m\_ .edgeLabel{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_5m\_ .edgeLabel .label rect{fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_5m\_ .edgeLabel .label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_5m\_ .edgeLabel .label{fill:rgb(83, 154, 248);font-size:14px;}#chatgpt-mermaid-\_r_5m\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_5m\_ .edge-pattern-dashed{stroke-dasharray:8,8;}#chatgpt-mermaid-\_r_5m\_ .node rect,#chatgpt-mermaid-\_r_5m\_ .node circle,#chatgpt-mermaid-\_r_5m\_ .node ellipse,#chatgpt-mermaid-\_r_5m\_ .node polygon{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-\_r_5m\_ .relationshipLine{stroke:rgb(143, 143, 143);stroke-width:1px;fill:none;}#chatgpt-mermaid-\_r_5m\_ .marker{fill:none!important;stroke:rgb(143, 143, 143)!important;stroke-width:1;}#chatgpt-mermaid-\_r_5m\_ [data-look=neo].labelBkg{background-color:rgba(243, 243, 243, 0.5);}#chatgpt-mermaid-\_r_5m\_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_5m\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_5m\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_5m\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_5m\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_5m\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_5m\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_5m\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}USERintidPKstringnamestringemailstringroleCONVERSATIONintidPKintuser_idFKstringchanneldatetimecreated_atMESSAGEintidPKintconversation_idFKstringroletextcontentdatetimecreated_atDOCUMENTintidPKstringtitlestringstatusdatetimecreated_atCHUNKintidPKintdocument_idFKtextcontentvectorembeddingRETRIEVALintidPKintmessage_idFKintchunk_idFKfloatsimilarityFEEDBACKintidPKintmessage_idFKintratingtextcommentpossuicontempossuiutilizarecuperadorecebe
+```mermaid
+erDiagram
+    USER ||--o{ CONVERSATION : possui
+    CONVERSATION ||--o{ MESSAGE : contem
+    DOCUMENT ||--o{ CHUNK : possui
+    MESSAGE ||--o{ RETRIEVAL : utiliza
+    CHUNK ||--o{ RETRIEVAL : "é recuperado"
+    MESSAGE ||--o{ FEEDBACK : recebe
+
+    USER {
+        int id PK
+        string username
+        string email
+        bool is_staff
+    }
+    CONVERSATION {
+        int id PK
+        int user_id FK
+        string channel "web | telegram"
+        datetime created_at
+    }
+    MESSAGE {
+        int id PK
+        int conversation_id FK
+        string role "user | assistant"
+        text content
+        datetime created_at
+    }
+    DOCUMENT {
+        int id PK
+        string title
+        string status "pendente | indexando | indexado | erro"
+        text error_message
+        datetime created_at
+    }
+    CHUNK {
+        int id PK
+        int document_id FK
+        text content
+        vector embedding "EMBEDDING_DIMENSIONS"
+    }
+    RETRIEVAL {
+        int id PK
+        int message_id FK
+        int chunk_id FK
+        float similarity
+    }
+    FEEDBACK {
+        int id PK
+        int message_id FK
+        int rating "1 a 5"
+        text comment
+    }
+```
+
+Além das entidades acima, há modelos de apoio: `TelegramSession`
+(`apps.telegram`, sessões do bot) e `GuardrailEvent`, `ProcessingEvent` e
+`ResponseMetric` (`apps.monitoring`, auditoria, falhas e métricas).
 
 O PostgreSQL será responsável tanto pelos dados transacionais quanto pelos embeddings, evitando a necessidade de manter dois serviços de banco de dados.
 
@@ -261,87 +318,50 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 ## **12. Roadmap de desenvolvimento**
 
-Progresso do projeto
+**Progresso do projeto: 80% — 20 de 25 tarefas**
 
-# **80%**
+**Sprint 01 — Fundação (4/4)**
 
-20 de 25 tarefas
+- [x] Configurar Django
+- [x] Configurar PostgreSQL e pgvector
+- [x] Criar modelos relacionais
+- [x] Configurar Django Admin
 
-**Sprint 01 — Fundação**
+**Sprint 02 — Base de conhecimento (4/4)**
 
-4/4
+- [x] Implementar upload de documentos
+- [x] Implementar extração e chunking
+- [x] Gerar embeddings
+- [x] Implementar indexação vetorial
 
-Configurar Django
+**Sprint 03 — RAG (4/4)**
 
-Configurar PostgreSQL e pgvector
+- [x] Implementar busca semântica
+- [x] Construir contexto
+- [x] Integrar LLM
+- [x] Implementar pipeline de respostas
 
-Criar modelos relacionais
+**Sprint 04 — Atendimento Web (3/4)**
 
-Configurar Django Admin
+- [ ] Construir interface mobile-first (issue #13)
+- [x] Integrar HTMX (issue #14)
+- [x] Implementar conversas (issue #15)
+- [x] Exibir respostas e fontes (issue #16)
 
-**Sprint 02 — Base de conhecimento**
+**Sprint 05 — Telegram (2/4)**
 
-4/4
+- [x] Configurar bot (issue #17)
+- [ ] Implementar integração (issue #18)
+- [x] Gerenciar sessões (issue #19)
+- [ ] Reutilizar pipeline RAG (issue #20)
 
-Implementar upload de documentos
+**Sprint 06 — Segurança e qualidade (3/5)**
 
-Implementar extração e chunking
-
-Gerar embeddings
-
-Implementar indexação vetorial
-
-**Sprint 03 — RAG**
-
-4/4
-
-Implementar busca semântica
-
-Construir contexto
-
-Integrar LLM
-
-Implementar pipeline de respostas
-
-**Sprint 04 — Atendimento Web**
-
-3/4
-
-Construir interface mobile-first
-
-Integrar HTMX
-
-Implementar conversas
-
-Exibir respostas e fontes
-
-**Sprint 05 — Telegram**
-
-2/4
-
-Configurar bot
-
-Implementar integração
-
-Gerenciar sessões
-
-Reutilizar pipeline RAG
-
-**Sprint 06 — Segurança e qualidade**
-
-3/5
-
-Implementar guardrails
-
-Testar Prompt Injection
-
-Implementar feedback e monitoramento
-
-Executar testes de integração
-
-Documentar a aplicação
-
-&#x20;Copiar checklist
+- [x] Implementar guardrails (issue #21)
+- [ ] Testar Prompt Injection (issue #22)
+- [x] Implementar feedback e monitoramento (issue #23)
+- [x] Executar testes de integração (issue #24)
+- [ ] Documentar a aplicação (issue #25)
 
 ## **13. Critérios de aceitação do MVP**
 
@@ -398,41 +418,27 @@ comandos em todo push/PR.
 
 ## **14. Escopo do MVP**
 
-&#x20;Dentro do escopo
+**Dentro do escopo**
 
-Atendimento Web
+- Atendimento Web
+- Atendimento Telegram
+- Base de conhecimento
+- Busca semântica
+- Pipeline RAG
+- Painel administrativo
+- Guardrails básicos
+- Histórico de conversas
 
-Atendimento Telegram
+**Fora do escopo**
 
-Base de conhecimento
-
-Busca semântica
-
-Pipeline RAG
-
-Painel administrativo
-
-Guardrails básicos
-
-Histórico de conversas
-
-&#x20;Fora do escopo
-
-Atendimento por voz
-
-Fine-tuning de modelos
-
-Sistemas multiagentes
-
-Integração com CRM
-
-Aplicativos mobile nativos
-
-Arquitetura de microsserviços
-
-Atendimento humano integrado
-
-Arquitetura multi-tenant
+- Atendimento por voz
+- Fine-tuning de modelos
+- Sistemas multiagentes
+- Integração com CRM
+- Aplicativos mobile nativos
+- Arquitetura de microsserviços
+- Atendimento humano integrado
+- Arquitetura multi-tenant
 
 ## **15. Decisões arquiteturais**
 
