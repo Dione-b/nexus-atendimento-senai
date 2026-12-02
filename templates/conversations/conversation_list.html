@@ -5,17 +5,18 @@
   <h1>Minhas conversas</h1>
   <form method="post" action="{% url 'conversations:conversation_create' %}">
     {% csrf_token %}
-    <button type="submit">Nova conversa</button>
+    <button type="submit" class="botao">Nova conversa</button>
   </form>
-  <ul>
+  <ul class="conversas">
     {% for c in conversas %}
-      <li>
+      <li class="conversa-item">
         <a href="{% url 'conversations:conversation_detail' c.pk %}">
-          Conversa #{{ c.pk }} — {{ c.created_at|date:"d/m/Y H:i" }}
+          Conversa #{{ c.pk }}
         </a>
+        <span class="conversa-item__meta">{{ c.created_at|date:"d/m/Y H:i" }}</span>
       </li>
     {% empty %}
-      <li>Nenhuma conversa ainda.</li>
+      <li class="vazio">Nenhuma conversa ainda.</li>
     {% endfor %}
   </ul>
 </div>
