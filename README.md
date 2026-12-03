@@ -318,7 +318,7 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 ## **12. Roadmap de desenvolvimento**
 
-**Progresso do projeto: 84% — 21 de 25 tarefas**
+**Progresso do projeto: 96% — 24 de 25 tarefas**
 
 **Sprint 01 — Fundação (4/4)**
 
@@ -341,27 +341,27 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 - [x] Integrar LLM
 - [x] Implementar pipeline de respostas
 
-**Sprint 04 — Atendimento Web (3/4)**
+**Sprint 04 — Atendimento Web (4/4)**
 
 - [x] Construir interface mobile-first (issue #13)
 - [x] Integrar HTMX (issue #14)
 - [x] Implementar conversas (issue #15)
 - [x] Exibir respostas e fontes (issue #16)
 
-**Sprint 05 — Telegram (2/4)**
+**Sprint 05 — Telegram (3/4)**
 
 - [x] Configurar bot (issue #17)
 - [ ] Implementar integração (issue #18)
 - [x] Gerenciar sessões (issue #19)
-- [ ] Reutilizar pipeline RAG (issue #20)
+- [x] Reutilizar pipeline RAG (issue #20)
 
-**Sprint 06 — Segurança e qualidade (3/5)**
+**Sprint 06 — Segurança e qualidade (5/5)**
 
 - [x] Implementar guardrails (issue #21)
-- [ ] Testar Prompt Injection (issue #22)
+- [x] Testar Prompt Injection (issue #22)
 - [x] Implementar feedback e monitoramento (issue #23)
 - [x] Executar testes de integração (issue #24)
-- [ ] Documentar a aplicação (issue #25)
+- [x] Documentar a aplicação (issue #25)
 
 ## **13. Critérios de aceitação do MVP**
 
@@ -747,7 +747,8 @@ com qualquer provedor compatível:
 O bot é configurado (issue #17) e mantém sessões e contexto (issue #19,
 US06–US09). No modo polling ele já responde pelo **mesmo pipeline RAG** do chat
 Web (`pipeline.answer_question()`, RN06). A integração por webhook (issue #18)
-e a validação formal da RN06 no Telegram (issue #20) ainda estão abertas.
+ainda está aberta; a validação da RN06 nos dois canais já é coberta por
+`EquivalenciaCanaisTests` (issue #20, encerrada).
 
 **O guia completo de criação e validação do bot está em
 [`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
