@@ -3,3 +3,7 @@
 
 # Lint (configuração em pyproject.toml)
 ruff>=0.6
+
+# CLI standalone do Tailwind CSS, sem Node/npm (issue #67). Só para gerar
+# static/css/tailwind.css — o CSS gerado é versionado, produção não precisa.
+pytailwindcss>=0.4

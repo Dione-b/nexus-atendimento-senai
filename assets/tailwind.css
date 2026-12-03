@@ -1,0 +1,19 @@
+/*
+ * Entrada do Tailwind CSS (issue #67).
+ * Gera static/css/tailwind.css — veja README §16.6 para o comando de build.
+ *
+ * Sem o preflight (reset do Tailwind): o static/css/base.css continua sendo
+ * o estilo base do projeto e as telas existentes não mudam. As utilities
+ * ficam fora de @layer e o tailwind.css é carregado depois do base.css,
+ * então uma classe utilitária sobrescreve o estilo base quando usada.
+ *
+ * Prefixo `tw:` (ex.: class="tw:flex tw:md:gap-4"): evita colisão com as
+ * classes que o projeto já usa, como `.container` e `.sr-only`.
+ */
+@import "tailwindcss/theme.css" prefix(tw);
+@import "tailwindcss/utilities.css" source(none);
+
+/* Únicos arquivos onde o Tailwind procura classes. */
+@source "../templates";
+@source "../apps";
+@source "../static/js";

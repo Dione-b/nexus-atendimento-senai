@@ -53,6 +53,12 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Lint (ruff)
         run: ruff check .
+      - name: Tailwind CSS gerado em dia
+        env:
+          TAILWINDCSS_VERSION: v4.3.5
+        run: |
+          tailwindcss -i assets/tailwind.css -o static/css/tailwind.css --minify
+          git diff --exit-code static/css/tailwind.css
       - name: Checagens do Django
         run: python manage.py check
       - name: Migrations em dia
