@@ -333,6 +333,13 @@ KNOWLEDGE_MAX_UPLOAD_MB = int(env("KNOWLEDGE_MAX_UPLOAD_MB", "10"))
 CHAT_MAX_MESSAGE_CHARS = int(env("CHAT_MAX_MESSAGE_CHARS", "2000"))
 
 # ---------------------------------------------------------------------
+# Identidade entre canais (issue #27 — RN05, RNF Segurança/Privacidade)
+# ---------------------------------------------------------------------
+# Mensagens por minuto aceitas por usuário no chat Web (0 = sem limite).
+# Proteção contra abuso via cache do Django (issue #27).
+CHAT_RATE_LIMIT_PER_MINUTE = int(env("CHAT_RATE_LIMIT_PER_MINUTE", "10"))
+
+# ---------------------------------------------------------------------
 # Telegram Bot API (Sprint 05, issue #17 — US06, RNF Portabilidade/Privacidade)
 # ---------------------------------------------------------------------
 # Token gerado pelo @BotFather. Deve ser definido apenas no .env local
@@ -377,6 +384,11 @@ if CHAT_MAX_MESSAGE_CHARS < 1:
     raise ImproperlyConfigured(
         "CHAT_MAX_MESSAGE_CHARS deve ser maior ou igual a 1 "
         f"(valor lido: {CHAT_MAX_MESSAGE_CHARS})."
+    )
+if CHAT_RATE_LIMIT_PER_MINUTE < 0:
+    raise ImproperlyConfigured(
+        "CHAT_RATE_LIMIT_PER_MINUTE deve ser maior ou igual a 0 "
+        f"(valor lido: {CHAT_RATE_LIMIT_PER_MINUTE})."
     )
 
 # ---------------------------------------------------------------------

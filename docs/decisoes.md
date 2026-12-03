@@ -174,19 +174,43 @@ limites abaixo, configuráveis por variável de ambiente:
 | Custo médio por resposta                | ≤ US$ 0,005      | `METRIC_LIMIT_COST_PER_ANSWER_USD` |
 | Avaliações positivas (nota ≥ 4)         | ≥ 70%            | `METRIC_LIMIT_POSITIVE_FEEDBACK`   |
 
+### 1.11 Autenticação e identificação entre canais — issue #27
+
+**Login no site (Django auth) + código de vínculo no Telegram**: o cliente
+faz login em `/conta/entrar/`, vê um código aleatório em **Minha conta**
+(`/conta/`) e envia `/vincular <código>` no bot. O chat grava o campo
+`User.telegram_chat_id` (único) e a partir daí Web e Telegram resolvem
+para a mesma conta (RN05), preservando o histórico já existente no
+usuário placeholder `telegram_<id>`.
+
+Alternativas descartadas: vínculo por e-mail no chat (expõe dado pessoal
+e é adivinhável) e identidade só do Telegram (senha sintética no site,
+UX estranha).
+
+| Variável | Padrão | Observação |
+| --- | --- | --- |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | `10` | mensagens por minuto por usuário no chat Web; `0` desativa (proteção contra abuso) |
+
+Onde foi implementado: `apps/accounts/vinculo.py` (códigos),
+`apps/accounts/views.py` + `templates/accounts/conta.html` (área do cliente),
+`apps/telegram/sessions.py` (`vincular_por_codigo` e resolução por chat),
+`apps/telegram/handlers.py` (`/vincular`), `apps/conversations/ratelimit.py`
+(limite por cache).
+
+Consequências operacionais: o código de vínculo é revogável (gerar novo em
+Minha conta invalida o anterior) e não é senha — não dá acesso a nada; o
+cache do limite é por processo, então em produção multi-processo use um
+backend de cache compartilhado (ex.: Redis) sem mudar o código.
+
 ---
 
 ## 2. Decisões pendentes
 
-| # | Decisão | O que falta definir | Issue |
-| --- | --- | --- | --- |
-| 1 | Autenticação dos clientes e identificação entre canais | como o mesmo cliente é reconhecido entre Web e Telegram (RN05) | #27 |
+> **Não há decisões pendentes.** A última — autenticação e identificação
+> entre canais — foi registrada na issue #27 e saiu desta lista (item 1.11).
 
 > A infraestrutura de hospedagem e as métricas de qualidade, custo e latência
 > **foram decididas na issue #29** e saíram desta lista (itens 1.9 e 1.10).
-
-Enquanto não for decidida, a única pendência roda em desenvolvimento local com
-os padrões do `.env.example`.
 
 ---
 

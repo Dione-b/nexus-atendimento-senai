@@ -37,6 +37,8 @@ urlpatterns = [
         include("apps.conversations.admin_urls", namespace="conversations_admin"),
     ),
     path("painel/usuarios/", include("apps.accounts.urls", namespace="accounts")),
+    # Área do cliente (issue #27 — US01): login, sair e código de vínculo.
+    path("conta/", include("apps.accounts.urls_cliente", namespace="cliente")),
     # Base de conhecimento (Sprint 02 — US10).
     path("base-conhecimento/", include("apps.knowledge.urls", namespace="knowledge")),
     # Conversas / Atendimento Web (Sprint 04 — US02, US04).

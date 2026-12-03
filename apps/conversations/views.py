@@ -18,6 +18,7 @@ from apps.rag.models import Retrieval
 from apps.rag.pipeline import answer_question
 
 from .models import Conversation, Message
+from .ratelimit import aviso_de_limite
 
 
 @login_required
@@ -62,6 +63,14 @@ def message_send(request, pk):
     fontes auditadas — mesma função usada pelo canal Telegram (RN06).
     """
     conversa = get_object_or_404(Conversation, pk=pk, user=request.user)
+
+    # Limite de mensagens por minuto (issue #27): proteção contra abuso,
+    # recusada antes de qualquer processamento.
+    aviso_limite = aviso_de_limite(request.user)
+    if aviso_limite:
+        messages.warning(request, aviso_limite)
+        return _resposta_lista_ou_redirect(request, conversa)
+
     content = (request.POST.get("content") or "").strip()
 
     # Tamanho máximo da pergunta (issue #49): recusa antes do pipeline,
@@ -72,16 +81,18 @@ def message_send(request, pk):
             f"Sua pergunta é muito longa. O limite é de "
             f"{settings.CHAT_MAX_MESSAGE_CHARS} caracteres.",
         )
-        if request.headers.get("HX-Request"):
-            return _render_message_list(request, conversa)
-        return redirect("conversations:conversation_detail", pk=conversa.pk)
+        return _resposta_lista_ou_redirect(request, conversa)
 
     if content:
         answer_question(content, conversa)
 
+    return _resposta_lista_ou_redirect(request, conversa)
+
+
+def _resposta_lista_ou_redirect(request, conversa):
+    """Parcial da lista para o HTMX; redirect no POST tradicional (padrão do chat)."""
     if request.headers.get("HX-Request"):
         return _render_message_list(request, conversa)
-
     return redirect("conversations:conversation_detail", pk=conversa.pk)
 
 
