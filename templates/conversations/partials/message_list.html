@@ -1,13 +1,15 @@
 {% if messages %}
     {# Avisos da view, ex.: pergunta recusada por exceder o limite (issue #49). #}
+    <ul class="mb-3 grid gap-2">
     {% for aviso in messages %}
-        <li class="chat-erro" role="alert">{{ aviso }}</li>
+        <li class="alert" data-status="warning" role="alert">{{ aviso }}</li>
     {% endfor %}
+    </ul>
 {% endif %}
-<ul class="conversa">
+<ul class="conversa grid gap-3">
   {% for m in mensagens %}
     <li>{% include "partials/message.html" with mensagem=m %}</li>
   {% empty %}
-    <li class="vazio">Nenhuma mensagem ainda.</li>
+    <li class="py-8 text-center text-sm text-muted-foreground">Nenhuma mensagem ainda.</li>
   {% endfor %}
 </ul>

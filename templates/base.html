@@ -6,39 +6,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Nexus Atendimento — atendimento inteligente com RAG">
     <title>{% block title %}Nexus Atendimento{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
-    {# Tailwind (issue #67): depois do base.css para as classes tw: valerem. #}
+    {# Tailwind com o design system no visual do shadcn/ui (issues #67 e #70). #}
     <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
 </head>
-<body>
-    <header class="site-header">
-        <a href="{% url 'home' %}" class="site-header__brand">Nexus Atendimento</a>
-        <nav class="site-nav" aria-label="Principal">
-            {% if request.user.is_authenticated and request.user.is_active %}
-                <a href="{% url 'conversations:conversation_list' %}">Conversas</a>
-                <a href="{% url 'cliente:conta' %}">Minha conta</a>
-                {% if request.user.is_administrator or request.user.is_superuser %}
-                    <a href="{% url 'monitoring:dashboard' %}">Painel</a>
-                    <a href="{% url 'conversations_admin:admin_list' %}">Atendimentos</a>
-                    <a href="{% url 'knowledge:document_list' %}">Base de conhecimento</a>
-                    <a href="{% url 'accounts:user_list' %}">Usuários</a>
+<body class="flex min-h-svh flex-col">
+    <header class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+        <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <a href="{% url 'home' %}" class="flex items-center gap-2 font-semibold">
+                <span class="grid size-7 place-items-center rounded-md bg-primary text-xs text-primary-foreground" aria-hidden="true">N</span>
+                Nexus Atendimento
+            </a>
+            <nav class="-mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 sm:w-auto sm:flex-1 sm:justify-end" aria-label="Principal">
+                {% if request.user.is_authenticated and request.user.is_active %}
+                    <a href="{% url 'conversations:conversation_list' %}" class="btn btn-ghost btn-sm">Conversas</a>
+                    <a href="{% url 'cliente:conta' %}" class="btn btn-ghost btn-sm">Minha conta</a>
+                    {% if request.user.is_administrator or request.user.is_superuser %}
+                        <a href="{% url 'monitoring:dashboard' %}" class="btn btn-ghost btn-sm">Painel</a>
+                        <a href="{% url 'conversations_admin:admin_list' %}" class="btn btn-ghost btn-sm">Atendimentos</a>
+                        <a href="{% url 'knowledge:document_list' %}" class="btn btn-ghost btn-sm">Base de conhecimento</a>
+                        <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost btn-sm">Usuários</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline btn-sm">Sair</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'login' %}" class="btn btn-sm">Entrar</a>
                 {% endif %}
-                <form class="site-nav__sair" method="post" action="{% url 'logout' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="site-nav__sair-botao">Sair</button>
-                </form>
-            {% else %}
-                <a href="{% url 'login' %}">Entrar</a>
-            {% endif %}
-        </nav>
+            </nav>
+        </div>
     </header>
 
-    <main class="site-main">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="site-footer">
-        <small>Nexus Atendimento — atendimento inteligente com RAG</small>
+    <footer class="border-t">
+        <p class="mx-auto max-w-5xl px-4 py-6 text-xs text-muted-foreground">
+            Nexus Atendimento — atendimento inteligente com RAG
+        </p>
     </footer>
 
     {# HTMX versionado localmente (static/js) para não depender de CDN. #}

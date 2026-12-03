@@ -1,19 +1,253 @@
 /*
- * Entrada do Tailwind CSS (issue #67).
+ * Entrada do Tailwind CSS (issues #67 e #70).
  * Gera static/css/tailwind.css — veja README §16.6 para o comando de build.
  *
- * Sem o preflight (reset do Tailwind): o static/css/base.css continua sendo
- * o estilo base do projeto e as telas existentes não mudam. As utilities
- * ficam fora de @layer e o tailwind.css é carregado depois do base.css,
- * então uma classe utilitária sobrescreve o estilo base quando usada.
- *
- * Prefixo `tw:` (ex.: class="tw:flex tw:md:gap-4"): evita colisão com as
- * classes que o projeto já usa, como `.container` e `.sr-only`.
+ * Design system no visual do shadcn/ui (issue #70): os mesmos tokens de cor
+ * e raio e os componentes base (btn, card, badge, alert…), escritos como
+ * classes CSS para os templates Django — sem React e sem Node.
  */
-@import "tailwindcss/theme.css" prefix(tw);
-@import "tailwindcss/utilities.css" source(none);
+@import "tailwindcss" source(none);
 
 /* Únicos arquivos onde o Tailwind procura classes. */
 @source "../templates";
 @source "../apps";
 @source "../static/js";
+
+/* --------------------------------------------------------------------------
+   Tokens (paleta "neutral" do shadcn/ui)
+   -------------------------------------------------------------------------- */
+:root {
+    --radius: 0.625rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --success: oklch(0.627 0.17 149);
+    --warning: oklch(0.705 0.16 70);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+}
+
+@theme inline {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    body {
+        @apply bg-background text-foreground font-sans antialiased;
+    }
+
+    h1 {
+        @apply text-2xl font-semibold tracking-tight;
+    }
+
+    h2 {
+        @apply text-lg font-semibold tracking-tight;
+    }
+
+    /* Controles de formulário: os widgets do Django saem sem classe. */
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    select,
+    textarea {
+        @apply w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow]
+            placeholder:text-muted-foreground
+            focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50
+            disabled:cursor-not-allowed disabled:opacity-50
+            aria-invalid:border-destructive;
+    }
+
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]),
+    select {
+        @apply h-9;
+    }
+
+    input[type="file"] {
+        @apply py-1.5 file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground;
+    }
+
+    input[type="radio"],
+    input[type="checkbox"] {
+        @apply size-4 accent-primary;
+    }
+
+    textarea {
+        @apply min-h-16 resize-y;
+    }
+
+    label,
+    legend {
+        @apply text-sm font-medium leading-none;
+    }
+
+    code {
+        @apply rounded-sm bg-muted px-1.5 py-0.5 font-mono text-sm;
+    }
+
+    a:not([class]) {
+        @apply font-medium underline underline-offset-4 hover:text-muted-foreground;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Componentes (equivalentes aos do shadcn/ui)
+   -------------------------------------------------------------------------- */
+@layer components {
+    /* Button: variantes btn-secondary, btn-outline, btn-ghost, btn-destructive. */
+    .btn {
+        @apply inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs transition-all
+            hover:bg-primary/90
+            focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50
+            disabled:pointer-events-none disabled:opacity-50;
+    }
+
+    .btn-secondary {
+        @apply bg-secondary text-secondary-foreground hover:bg-secondary/80;
+    }
+
+    .btn-outline {
+        @apply border bg-background text-foreground hover:bg-accent hover:text-accent-foreground;
+    }
+
+    .btn-ghost {
+        @apply bg-transparent text-foreground shadow-none hover:bg-accent hover:text-accent-foreground;
+    }
+
+    .btn-destructive {
+        @apply bg-destructive text-white hover:bg-destructive/90;
+    }
+
+    .btn-sm {
+        @apply h-8 gap-1.5 px-3;
+    }
+
+    /* Card */
+    .card {
+        @apply flex flex-col gap-4 rounded-xl border bg-card p-6 text-card-foreground shadow-sm;
+    }
+
+    .card-title {
+        @apply font-semibold leading-none;
+    }
+
+    .card-description {
+        @apply text-sm text-muted-foreground;
+    }
+
+    /* Badge: a cor segue o valor em data-status (status, canal ou papel). */
+    .badge {
+        @apply inline-flex w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-transparent bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground;
+    }
+
+    .badge[data-status="indexado"],
+    .badge[data-status="cliente"] {
+        @apply bg-success/15 text-success;
+    }
+
+    .badge[data-status="pendente"],
+    .badge[data-status="indexando"] {
+        @apply bg-warning/15 text-warning;
+    }
+
+    .badge[data-status="erro"],
+    .badge[data-status="inativo"] {
+        @apply bg-destructive/10 text-destructive;
+    }
+
+    .badge[data-status="web"],
+    .badge[data-status="administrador"] {
+        @apply bg-primary text-primary-foreground;
+    }
+
+    .badge[data-status="telegram"] {
+        @apply border-border bg-background text-foreground;
+    }
+
+    /* Alert: variantes por data-status (success, error, warning). */
+    .alert {
+        @apply grid gap-1 rounded-lg border bg-card px-4 py-3 text-sm;
+    }
+
+    .alert[data-status="success"] {
+        @apply border-success/30 text-success;
+    }
+
+    .alert[data-status="error"],
+    .alert[data-status="warning"] {
+        @apply border-destructive/30 text-destructive;
+    }
+
+    /* Campo de formulário: rótulo, controle, ajuda e erro em coluna. */
+    .field {
+        @apply grid gap-2;
+    }
+
+    .field-help {
+        @apply text-sm text-muted-foreground;
+    }
+
+    .field-error {
+        @apply text-sm text-destructive;
+    }
+
+    /* Lista em card com itens separados por borda. */
+    .list {
+        @apply divide-y overflow-hidden rounded-xl border bg-card shadow-sm;
+    }
+
+    .list-row {
+        @apply flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3;
+    }
+
+    .empty {
+        @apply rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground;
+    }
+
+    /* Indicador de digitação do chat (hx-indicator="#digitando"). */
+    .htmx-indicator {
+        @apply hidden;
+    }
+
+    .htmx-indicator.htmx-request,
+    .htmx-request .htmx-indicator {
+        @apply flex;
+    }
+}

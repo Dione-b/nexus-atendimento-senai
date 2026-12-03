@@ -1,27 +1,31 @@
 {% load conversation_tags %}
 {% mensagem_sem_conhecimento as texto_sem_conhecimento %}
-<article class="chat-mensagem chat-mensagem--{{ mensagem.role }}{% if mensagem.role == "assistant" and mensagem.content == texto_sem_conhecimento %} chat-mensagem--sem-conhecimento{% endif %}"
+{% if mensagem.role == "user" %}
+<article class="chat-mensagem chat-mensagem--user ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"
          data-mensagem-id="{{ mensagem.pk }}">
-    <p class="chat-mensagem__conteudo">{{ mensagem.content|linebreaksbr }}</p>
+    <p>{{ mensagem.content|linebreaksbr }}</p>
+</article>
+{% else %}
+<article class="chat-mensagem chat-mensagem--{{ mensagem.role }} grid max-w-[85%] gap-3 rounded-lg border bg-muted/50 px-4 py-3 text-sm{% if mensagem.role == "assistant" and mensagem.content == texto_sem_conhecimento %} chat-mensagem--sem-conhecimento border-dashed border-warning/50 bg-warning/5{% endif %}"
+         data-mensagem-id="{{ mensagem.pk }}">
+    <p>{{ mensagem.content|linebreaksbr }}</p>
 
     {% if mensagem.role == "assistant" %}
         {# US16 — fontes recuperadas pelo pipeline (RN09), em trechos expansíveis. #}
         {% with fontes=mensagem.retrievals.all %}
             {% if fontes %}
-                <details class="fontes">
-                    <summary class="fontes__resumo">
+                <details class="fontes rounded-md border bg-background">
+                    <summary class="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground">
                         Fontes da resposta ({{ fontes|length }})
                     </summary>
-                    <ol class="fontes__lista">
+                    <ol class="grid gap-2 border-t p-3">
                         {% for recuperacao in fontes %}
-                            <li class="fonte">
-                                <span class="fonte__documento">
-                                    {{ recuperacao.chunk.document.title }}
-                                </span>
-                                <span class="fonte__similaridade">
-                                    similaridade {{ recuperacao.similarity|floatformat:3 }}
-                                </span>
-                                <p class="fonte__trecho">{{ recuperacao.chunk.content }}</p>
+                            <li class="grid gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-medium">{{ recuperacao.chunk.document.title }}</span>
+                                    <span class="badge">similaridade {{ recuperacao.similarity|floatformat:3 }}</span>
+                                </div>
+                                <p class="text-xs text-muted-foreground">{{ recuperacao.chunk.content }}</p>
                             </li>
                         {% endfor %}
                     </ol>
@@ -38,3 +42,4 @@
         {% endif %}
     {% endif %}
 </article>
+{% endif %}

@@ -1,39 +1,41 @@
 <form method="post"
       action="{% url 'feedback:avaliar' mensagem.pk %}"
-      class="formulario avaliacao"
+      class="avaliacao grid gap-3 rounded-md border bg-background p-3"
       hx-post="{% url 'feedback:avaliar' mensagem.pk %}"
       hx-target="closest .avaliacao"
       hx-swap="outerHTML">
     {% csrf_token %}
 
     {% if form.non_field_errors %}
-        <ul class="erros">
+        <ul class="grid gap-1">
             {% for erro in form.non_field_errors %}
-                <li class="erro" role="alert">{{ erro }}</li>
+                <li class="field-error" role="alert">{{ erro }}</li>
             {% endfor %}
         </ul>
     {% endif %}
 
-    <fieldset class="avaliacao__notas">
-        <legend>Avalie esta resposta</legend>
-        {{ form.rating }}
+    <fieldset class="grid gap-2">
+        <legend class="mb-2">Avalie esta resposta</legend>
+        <div class="[&_div]:flex [&_div]:flex-wrap [&_div]:gap-3 [&_label]:flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:font-normal">
+            {{ form.rating }}
+        </div>
         {% for erro in form.rating.errors %}
-            <p class="erro" role="alert">{{ erro }}</p>
+            <p class="field-error" role="alert">{{ erro }}</p>
         {% endfor %}
     </fieldset>
 
-    <div class="campo">
+    <div class="field">
         <label for="{{ form.comment.id_for_label }}">{{ form.comment.label }}</label>
         {{ form.comment }}
         {% for erro in form.comment.errors %}
-            <p class="erro" role="alert">{{ erro }}</p>
+            <p class="field-error" role="alert">{{ erro }}</p>
         {% endfor %}
     </div>
 
-    <button type="submit" class="botao">Enviar avaliação</button>
+    <button type="submit" class="btn btn-outline btn-sm w-fit">Enviar avaliação</button>
 
     {% if avaliacao %}
-        <p class="avaliacao__estado" role="status">
+        <p class="field-help" role="status">
             Você avaliou esta resposta com nota {{ avaliacao.rating }}/5.
         </p>
     {% endif %}

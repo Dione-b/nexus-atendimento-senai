@@ -1,44 +1,44 @@
 <form method="post"
       action="{% url 'knowledge:document_edit' documento.pk %}"
       enctype="multipart/form-data"
-      class="formulario"
+      class="grid gap-4"
       hx-post="{% url 'knowledge:document_edit' documento.pk %}"
       hx-target="#editar-area"
       hx-swap="innerHTML">
     {% csrf_token %}
 
     {% if form.non_field_errors %}
-        <ul class="erros">
+        <ul class="grid gap-1">
             {% for erro in form.non_field_errors %}
-                <li class="erro" role="alert">{{ erro }}</li>
+                <li class="field-error" role="alert">{{ erro }}</li>
             {% endfor %}
         </ul>
     {% endif %}
 
-    <div class="campo">
+    <div class="field">
         <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
         {{ form.title }}
         {% for erro in form.title.errors %}
-            <p class="erro" role="alert">{{ erro }}</p>
+            <p class="field-error" role="alert">{{ erro }}</p>
         {% endfor %}
     </div>
 
-    <div class="campo">
+    <div class="field">
         <label for="{{ form.arquivo.id_for_label }}">{{ form.arquivo.label }}</label>
         {{ form.arquivo }}
         {% if form.arquivo.help_text %}
-            <p class="ajuda">{{ form.arquivo.help_text }}</p>
+            <p class="field-help">{{ form.arquivo.help_text }}</p>
         {% endif %}
         {% if documento.arquivo %}
-            <p class="ajuda">
+            <p class="field-help">
                 Deixe em branco para manter o arquivo atual
                 ({{ documento.arquivo.name }}).
             </p>
         {% endif %}
         {% for erro in form.arquivo.errors %}
-            <p class="erro" role="alert">{{ erro }}</p>
+            <p class="field-error" role="alert">{{ erro }}</p>
         {% endfor %}
     </div>
 
-    <button type="submit" class="botao">Salvar alterações</button>
+    <button type="submit" class="btn w-fit">Salvar alterações</button>
 </form>

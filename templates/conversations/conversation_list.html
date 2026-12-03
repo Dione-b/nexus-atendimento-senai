@@ -1,22 +1,24 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container">
-  <h1>Minhas conversas</h1>
-  <form method="post" action="{% url 'conversations:conversation_create' %}">
-    {% csrf_token %}
-    <button type="submit" class="botao">Nova conversa</button>
-  </form>
-  <ul class="conversas">
+<div class="mx-auto grid max-w-2xl gap-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1>Minhas conversas</h1>
+    <form method="post" action="{% url 'conversations:conversation_create' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn">Nova conversa</button>
+    </form>
+  </div>
+  <ul class="list">
     {% for c in conversas %}
-      <li class="conversa-item">
-        <a href="{% url 'conversations:conversation_detail' c.pk %}">
+      <li class="conversa-item list-row justify-between hover:bg-muted/50">
+        <a href="{% url 'conversations:conversation_detail' c.pk %}" class="font-medium hover:underline">
           Conversa #{{ c.pk }}
         </a>
-        <span class="conversa-item__meta">{{ c.created_at|date:"d/m/Y H:i" }}</span>
+        <span class="text-sm text-muted-foreground">{{ c.created_at|date:"d/m/Y H:i" }}</span>
       </li>
     {% empty %}
-      <li class="vazio">Nenhuma conversa ainda.</li>
+      <li class="list-row justify-center py-8 text-sm text-muted-foreground">Nenhuma conversa ainda.</li>
     {% endfor %}
   </ul>
 </div>

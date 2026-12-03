@@ -2,34 +2,38 @@
 {% load static %}
 
 {% block content %}
-<div class="container">
-  <h1>Conversa #{{ conversa.pk }}</h1>
-  <a class="botao-secundario" href="{% url 'conversations:conversation_list' %}">← Voltar</a>
-
-  <button type="button" class="botao-secundario botao--sm chat-atualizar"
-          hx-get="{% url 'conversations:message_list' conversa.pk %}"
-          hx-target="#mensagens" hx-swap="innerHTML">
-    Atualizar histórico
-  </button>
-
-  <div id="mensagens" class="chat-mensagens" aria-live="polite">
-    {% include "conversations/partials/message_list.html" %}
+<div class="mx-auto grid max-w-3xl gap-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <a class="btn btn-ghost btn-sm" href="{% url 'conversations:conversation_list' %}">← Voltar</a>
+    <h1 class="mr-auto text-xl">Conversa #{{ conversa.pk }}</h1>
+    <button type="button" class="btn btn-outline btn-sm"
+            hx-get="{% url 'conversations:message_list' conversa.pk %}"
+            hx-target="#mensagens" hx-swap="innerHTML">
+      Atualizar histórico
+    </button>
   </div>
 
-  {% include "conversations/partials/typing_indicator.html" %}
-  {% include "conversations/partials/send_error.html" %}
+  <div class="card gap-4 p-4 sm:p-6">
+    <div id="mensagens" class="max-h-[60svh] overflow-y-auto pr-1" aria-live="polite">
+      {% include "conversations/partials/message_list.html" %}
+    </div>
 
-  <form id="form-mensagem" class="chat-form" method="post"
-        action="{% url 'conversations:message_send' conversa.pk %}"
-        hx-post="{% url 'conversations:message_send' conversa.pk %}"
-        hx-target="#mensagens" hx-swap="innerHTML"
-        hx-indicator="#digitando"
-        hx-disabled-elt="find button">
-    {% csrf_token %}
-    <label for="campo-mensagem" class="sr-only">Sua pergunta</label>
-    <textarea id="campo-mensagem" name="content" rows="2" required></textarea>
-    <button type="submit" class="botao">Enviar</button>
-  </form>
+    {% include "conversations/partials/typing_indicator.html" %}
+    {% include "conversations/partials/send_error.html" %}
+
+    <form id="form-mensagem" class="chat-form flex items-end gap-2 border-t pt-4" method="post"
+          action="{% url 'conversations:message_send' conversa.pk %}"
+          hx-post="{% url 'conversations:message_send' conversa.pk %}"
+          hx-target="#mensagens" hx-swap="innerHTML"
+          hx-indicator="#digitando"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <label for="campo-mensagem" class="sr-only">Sua pergunta</label>
+      <textarea id="campo-mensagem" name="content" rows="2" required
+                placeholder="Digite sua pergunta…"></textarea>
+      <button type="submit" class="btn">Enviar</button>
+    </form>
+  </div>
 </div>
 {% endblock %}
 

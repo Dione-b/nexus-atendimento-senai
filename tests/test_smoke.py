@@ -40,4 +40,4 @@ class SmokeTestCase(SimpleTestCase):
 
         raiz = Path(__file__).resolve().parent.parent
         self.assertTrue((raiz / "templates" / "base.html").is_file())
-        self.assertTrue((raiz / "static" / "css" / "base.css").is_file())
+        self.assertTrue((raiz / "static" / "css" / "tailwind.css").is_file())
