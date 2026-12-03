@@ -3,12 +3,13 @@
 {% block title %}Nexus Atendimento — atendimento inteligente com RAG{% endblock %}
 
 {% block content %}
-<section class="hero">
-  <h1 class="hero__titulo">Atendimento inteligente com RAG</h1>
-  <p class="hero__descricao">
+<section class="mx-auto flex max-w-2xl flex-col items-center gap-6 py-12 text-center sm:py-20">
+  <span class="badge">Atendimento com RAG · Web e Telegram</span>
+  <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Atendimento inteligente com RAG</h1>
+  <p class="text-lg text-muted-foreground">
     Tire dúvidas sobre a nossa base de conhecimento com respostas
     fundamentadas em fontes — pelo navegador, no celular ou no desktop.
   </p>
-  <a class="botao" href="{% url 'login' %}">Iniciar atendimento</a>
+  <a class="btn" href="{% url 'login' %}">Iniciar atendimento</a>
 </section>
 {% endblock %}

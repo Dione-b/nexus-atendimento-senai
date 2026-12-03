@@ -3,24 +3,24 @@
 {% block title %}Atendimentos — Painel administrativo{% endblock %}
 
 {% block content %}
-    <div class="painel-topo">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
             <h1>Atendimentos realizados</h1>
-            <p class="ajuda">
+            <p class="mt-1 text-sm text-muted-foreground">
                 Consulte o histórico de conversas dos clientes nos canais Web e Telegram (US21).
             </p>
         </div>
-        <a href="{% url 'monitoring:dashboard' %}" class="botao-secundario">Voltar ao painel</a>
+        <a href="{% url 'monitoring:dashboard' %}" class="btn btn-outline">Voltar ao painel</a>
     </div>
 
     <form method="get"
           action="{% url 'conversations_admin:admin_list' %}"
-          class="filtros card"
+          class="card mb-6 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
           hx-get="{% url 'conversations_admin:admin_list' %}"
           hx-target="#lista-atendimentos"
           hx-swap="innerHTML"
           hx-push-url="true">
-        <div class="campo">
+        <div class="field">
             <label for="busca-atendimentos">Buscar cliente ou conteúdo</label>
             <input id="busca-atendimentos"
                    type="search"
@@ -29,7 +29,7 @@
                    placeholder="Nome, e-mail ou trecho da mensagem">
         </div>
 
-        <div class="campo">
+        <div class="field">
             <label for="filtro-canal">Canal</label>
             <select id="filtro-canal" name="canal">
                 <option value="">Todos os canais</option>
@@ -41,7 +41,7 @@
             </select>
         </div>
 
-        <button type="submit" class="botao">Filtrar</button>
+        <button type="submit" class="btn">Filtrar</button>
     </form>
 
     <section id="lista-atendimentos" aria-label="Lista de atendimentos">

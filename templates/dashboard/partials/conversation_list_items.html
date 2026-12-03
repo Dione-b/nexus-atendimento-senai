@@ -1,14 +1,14 @@
 {% if conversas %}
-    <ul class="documentos">
+    <ul class="list">
         {% for conversa in conversas %}
-            <li class="documento">
-                <a href="{% url 'conversations_admin:admin_detail' conversa.pk %}" class="documento__titulo">
+            <li class="list-row">
+                <a href="{% url 'conversations_admin:admin_detail' conversa.pk %}" class="font-medium">
                     Conversa #{{ conversa.pk }} — {{ conversa.user }}
                 </a>
-                <span class="badge badge--{{ conversa.channel }}">
+                <span class="badge" data-status="{{ conversa.channel }}">
                     {{ conversa.get_channel_display }}
                 </span>
-                <small class="documento__meta">
+                <small class="basis-full text-xs text-muted-foreground">
                     {{ conversa.user.email }} ·
                     {{ conversa.total_mensagens }} msg ·
                     {{ conversa.total_feedbacks }} feedback{{ conversa.total_feedbacks|pluralize:"s" }} ·
@@ -18,5 +18,5 @@
         {% endfor %}
     </ul>
 {% else %}
-    <p class="vazio">Nenhum atendimento encontrado com os filtros informados.</p>
+    <p class="empty">Nenhum atendimento encontrado com os filtros informados.</p>
 {% endif %}

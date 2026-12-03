@@ -3,30 +3,39 @@
 {% block title %}Minha conta — Nexus Atendimento{% endblock %}
 
 {% block content %}
-<div class="container">
-  <h1>Minha conta</h1>
+<div class="mx-auto grid max-w-2xl gap-6">
+  <div class="grid gap-1">
+    <h1>Minha conta</h1>
+    <p class="text-muted-foreground">Olá, {{ request.user.name }}!</p>
+  </div>
 
-  <p>Olá, {{ request.user.name }}!</p>
+  <section class="card">
+    <div class="grid gap-1.5">
+      <h2 class="card-title">Vincular ao Telegram</h2>
+      {% if not vinculado %}
+        <p class="card-description">
+          Para atender também pelo Telegram com esta mesma conta, envie no bot:
+        </p>
+      {% endif %}
+    </div>
+    {% if vinculado %}
+      <p class="alert" data-status="success">✓ Sua conta já está vinculada ao Telegram.</p>
+    {% else %}
+      <p><code>/vincular {{ codigo }}</code></p>
+      <p class="field-help">Seu código é pessoal e pode ser gerado de novo quando quiser.</p>
+    {% endif %}
 
-  <h2>Vincular ao Telegram</h2>
-  {% if vinculado %}
-    <p class="chat-mensagem chat-mensagem--assistant">✓ Sua conta já está vinculada ao Telegram.</p>
-  {% else %}
-    <p>
-      Para atender também pelo Telegram com esta mesma conta, envie no bot:
-    </p>
-    <p><code>/vincular {{ codigo }}</code></p>
-    <p class="fontes">Seu código é pessoal e pode ser gerado de novo quando quiser.</p>
-  {% endif %}
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="{% url 'cliente:conta_novo_codigo' %}">
+        {% csrf_token %}
+        <button class="btn btn-outline" type="submit">Gerar novo código</button>
+      </form>
 
-  <form method="post" action="{% url 'cliente:conta_novo_codigo' %}">
-    {% csrf_token %}
-    <button class="botao botao-secundario" type="submit">Gerar novo código</button>
-  </form>
-
-  <form method="post" action="{% url 'logout' %}">
-    {% csrf_token %}
-    <button class="botao botao-secundario" type="submit">Sair</button>
-  </form>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button class="btn btn-ghost" type="submit">Sair</button>
+      </form>
+    </div>
+  </section>
 </div>
 {% endblock %}

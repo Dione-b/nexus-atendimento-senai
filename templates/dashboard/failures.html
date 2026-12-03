@@ -3,55 +3,55 @@
 {% block title %}Falhas de processamento — Painel administrativo{% endblock %}
 
 {% block content %}
-    <div class="painel-topo">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
             <h1>Falhas de processamento</h1>
-            <p class="ajuda">
+            <p class="mt-1 text-sm text-muted-foreground">
                 Erros de LLM, de embeddings e de indexação registrados
                 automaticamente pelo pipeline (US22).
             </p>
         </div>
-        <a href="{% url 'monitoring:dashboard' %}" class="botao-secundario">Voltar ao painel</a>
+        <a href="{% url 'monitoring:dashboard' %}" class="btn btn-outline">Voltar ao painel</a>
     </div>
 
-    <section class="metricas-grid" aria-label="Resumo das falhas">
-        <article class="metrica-card">
-            <span class="metrica-card__rotulo">Erros de LLM</span>
-            <strong class="metrica-card__valor">{{ falhas_llm }}</strong>
-            <small class="metrica-card__detalhe">Falhas de geração de resposta</small>
+    <section class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Resumo das falhas">
+        <article class="card gap-1">
+            <span class="text-sm text-muted-foreground">Erros de LLM</span>
+            <strong class="text-2xl font-semibold tracking-tight">{{ falhas_llm }}</strong>
+            <small class="text-xs text-muted-foreground">Falhas de geração de resposta</small>
         </article>
-        <article class="metrica-card">
-            <span class="metrica-card__rotulo">Erros de embeddings</span>
-            <strong class="metrica-card__valor">{{ falhas_embedding }}</strong>
-            <small class="metrica-card__detalhe">Falhas ao converter ou buscar perguntas</small>
+        <article class="card gap-1">
+            <span class="text-sm text-muted-foreground">Erros de embeddings</span>
+            <strong class="text-2xl font-semibold tracking-tight">{{ falhas_embedding }}</strong>
+            <small class="text-xs text-muted-foreground">Falhas ao converter ou buscar perguntas</small>
         </article>
-        <article class="metrica-card">
-            <span class="metrica-card__rotulo">Índice de indexação</span>
-            <strong class="metrica-card__valor">{{ total_documentos_erro }}</strong>
-            <small class="metrica-card__detalhe">Documentos com status de erro</small>
+        <article class="card gap-1">
+            <span class="text-sm text-muted-foreground">Índice de indexação</span>
+            <strong class="text-2xl font-semibold tracking-tight">{{ total_documentos_erro }}</strong>
+            <small class="text-xs text-muted-foreground">Documentos com status de erro</small>
         </article>
     </section>
 
-    <nav class="site-nav" aria-label="Filtrar por tipo de falha">
-        <a href="{% url 'monitoring:failures' %}"
+    <nav class="mb-6 flex flex-wrap gap-1" aria-label="Filtrar por tipo de falha">
+        <a href="{% url 'monitoring:failures' %}" class="btn btn-ghost btn-sm aria-[current=page]:bg-secondary"
            {% if not tipo_selecionado %}aria-current="page"{% endif %}>Todas</a>
         {% for valor, rotulo in tipos %}
-            <a href="{% url 'monitoring:failures' %}?tipo={{ valor }}"
+            <a href="{% url 'monitoring:failures' %}?tipo={{ valor }}" class="btn btn-ghost btn-sm aria-[current=page]:bg-secondary"
                {% if tipo_selecionado == valor %}aria-current="page"{% endif %}>{{ rotulo }}</a>
         {% endfor %}
     </nav>
 
-    <section class="painel-secao" aria-label="Eventos de falha">
-        <div class="secao-cabecalho">
+    <section class="mb-8 grid gap-3" aria-label="Eventos de falha">
+        <div class="flex items-center justify-between gap-2">
             <h2>Eventos recentes ({{ total_falhas }})</h2>
         </div>
 
         {% if eventos %}
-            <ul class="documentos">
+            <ul class="list">
                 {% for evento in eventos %}
-                    <li class="documento">
-                        <span class="badge badge--erro">{{ evento.get_kind_display }}</span>
-                        <small class="documento__meta">
+                    <li class="list-row">
+                        <span class="badge" data-status="erro">{{ evento.get_kind_display }}</span>
+                        <small class="basis-full text-xs text-muted-foreground">
                             {{ evento.created_at|date:"d/m/Y H:i" }}
                             {% if evento.conversation %}
                                 · Conversa #{{ evento.conversation.pk }}
@@ -59,39 +59,39 @@
                             {% endif %}
                         </small>
                         {% if evento.detail %}
-                            <p class="documento__erro">{{ evento.detail }}</p>
+                            <p class="basis-full text-sm text-destructive">{{ evento.detail }}</p>
                         {% endif %}
                     </li>
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="vazio">Nenhuma falha registrada.</p>
+            <p class="empty">Nenhuma falha registrada.</p>
         {% endif %}
     </section>
 
-    <section class="painel-secao" aria-label="Documentos com erro de indexação">
-        <div class="secao-cabecalho">
+    <section class="mb-8 grid gap-3" aria-label="Documentos com erro de indexação">
+        <div class="flex items-center justify-between gap-2">
             <h2>Erro de indexação</h2>
             <a href="{% url 'knowledge:document_list' %}">Base de conhecimento</a>
         </div>
 
         {% if documentos_erro %}
-            <ul class="documentos">
+            <ul class="list">
                 {% for documento in documentos_erro %}
-                    <li class="documento">
-                        <span class="documento__titulo">{{ documento.title }}</span>
-                        <span class="badge badge--erro">Erro</span>
-                        <p class="documento__erro">
+                    <li class="list-row">
+                        <span class="font-medium">{{ documento.title }}</span>
+                        <span class="badge" data-status="erro">Erro</span>
+                        <p class="basis-full text-sm text-destructive">
                             {{ documento.error_message|default:"Motivo não informado." }}
                         </p>
-                        <small class="documento__meta">
+                        <small class="basis-full text-xs text-muted-foreground">
                             {{ documento.atualizado_em|date:"d/m/Y H:i" }}
                         </small>
                     </li>
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="vazio">Nenhum documento com falha de indexação.</p>
+            <p class="empty">Nenhum documento com falha de indexação.</p>
         {% endif %}
     </section>
 {% endblock %}

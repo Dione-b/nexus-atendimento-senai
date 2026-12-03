@@ -1,7 +1,9 @@
 {# Indicador de carregamento: visível só durante o envio (classe htmx-indicator). #}
-<div id="digitando" class="chat-digitando htmx-indicator" role="status" aria-live="polite">
-    <span class="chat-digitando__pontos" aria-hidden="true">
-        <span></span><span></span><span></span>
+<div id="digitando" class="htmx-indicator items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+    <span class="inline-flex gap-1" aria-hidden="true">
+        <span class="size-1.5 animate-bounce rounded-full bg-muted-foreground"></span>
+        <span class="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:150ms]"></span>
+        <span class="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:300ms]"></span>
     </span>
     O assistente está digitando…
 </div>

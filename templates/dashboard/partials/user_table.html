@@ -1,9 +1,9 @@
 {% if usuarios %}
-    <ul class="documentos">
+    <ul class="list">
         {% for usuario in usuarios %}
             {% include "dashboard/partials/user_row.html" %}
         {% endfor %}
     </ul>
 {% else %}
-    <p class="vazio">Nenhum usuário encontrado com os filtros informados.</p>
+    <p class="empty">Nenhum usuário encontrado com os filtros informados.</p>
 {% endif %}

@@ -24,7 +24,7 @@ Adotados para simplificar o desenvolvimento do MVP:
 | Arquitetura | Monólito modular (`config/` + `apps/`) | `README.md`, seção 9 |
 | Banco | PostgreSQL + pgvector num único serviço (relacional e vetorial) | `docker-compose.yml` |
 | Interface | Django Templates + HTMX, mobile-first | `templates/`, `static/` |
-| Estilos | CSS próprio (`base.css`) + Tailwind CSS com prefixo `tw:` (item 1.12) | `static/css/`, `assets/tailwind.css` |
+| Estilos | Tailwind CSS com o visual do shadcn/ui (item 1.12) | `assets/tailwind.css` → `static/css/tailwind.css` |
 
 ### 1.2 Provedor e modelo de LLM — issue #28, PR #33
 
@@ -203,11 +203,11 @@ Minha conta invalida o anterior) e não é senha — não dá acesso a nada; o
 cache do limite é por processo, então em produção multi-processo use um
 backend de cache compartilhado (ex.: Redis) sem mudar o código.
 
-### 1.12 Tailwind CSS como dependência visual — issue #67
+### 1.12 Tailwind CSS e layout no visual do shadcn/ui — issues #67 e #70
 
 **CLI standalone do Tailwind v4 (`pytailwindcss`, sem Node/npm) com o CSS
 gerado versionado**: `assets/tailwind.css` é a entrada e o build grava
-`static/css/tailwind.css`, carregado no `base.html` depois do `base.css`.
+`static/css/tailwind.css`, único CSS carregado no `base.html`.
 Como o arquivo gerado é commitado, `runserver`, `collectstatic` e a imagem
 Docker funcionam sem passo extra e sem Node em produção.
 
@@ -215,12 +215,23 @@ Alternativas descartadas: build com Node/npm (exigiria Node no ambiente de
 dev, no `Dockerfile` e na CI) e Tailwind por CDN (dependência externa e CSS
 gerado no navegador, não recomendado em produção).
 
-Para não haver regressão visual nas telas existentes:
+**Layout no visual do shadcn/ui (issue #70).** O shadcn/ui é uma biblioteca
+de componentes React; como a stack é Django Templates + HTMX, o projeto
+reproduz o design system dele em CSS: os tokens (`--background`,
+`--primary`, `--muted`, `--border`, `--radius`…) e os componentes `btn`
+(variantes `btn-secondary`, `btn-outline`, `btn-ghost`, `btn-destructive`,
+`btn-sm`), `card`, `badge`, `alert`, `field`, `list` e `empty`, em
+`assets/tailwind.css`. A cor de `badge` e `alert` segue o atributo
+`data-status` (status do documento, canal, papel ou tipo de aviso). Os
+controles de formulário recebem o estilo do `input` do shadcn na camada
+base, porque os widgets do Django saem sem classe.
 
-- **sem preflight** — só o tema e as utilities são importados; o `base.css`
-  continua sendo o estilo base;
-- **prefixo `tw:`** — as classes ficam `tw:flex`, `tw:md:gap-4` etc., sem
-  colidir com classes do projeto como `.container` e `.sr-only`.
+O `base.css` foi removido e o Tailwind passou a usar o import completo
+(com o preflight) e sem o prefixo `tw:` adotado na issue #67, que só
+existia para não colidir com o CSS antigo. Alternativas descartadas: React
+com o shadcn/ui original (muda a stack) e a biblioteca Basecoat UI
+(dependência externa a mais para o mesmo resultado). O painel de métricas
+(`/admin/metricas/`) estende o Django Admin e mantém o visual dele.
 
 | Variável | Padrão | Observação |
 | --- | --- | --- |
@@ -231,7 +242,7 @@ Onde foi implementado: `assets/tailwind.css` (entrada), `templates/base.html`,
 que falha se o CSS versionado estiver desatualizado) e
 `tests/test_interface.py::TailwindCssTests`.
 
-Consequências operacionais: ao usar uma classe `tw:` nova em um template,
+Consequências operacionais: ao mudar classes em um template,
 rode o build (README §16.6) e commite o `static/css/tailwind.css`; caso
 contrário a CI falha. Atualizar o Tailwind = trocar a versão na CI e no
 comando de build e regenerar o CSS.

@@ -1,10 +1,9 @@
 """Testes da issue #13 — interface de atendimento mobile-first.
 
-Cobrem a integridade do CSS (regressão do dano de merge em base.css),
-a entrada do chat (lista de conversas) e o estado visual de resposta
+Cobrem o CSS do layout (Tailwind, issue #70), a entrada do chat (lista
+de conversas) e o estado visual de resposta
 sem conhecimento suficiente (RN04/US17).
 """
-import re
 from pathlib import Path
 
 from django.contrib.auth.models import AnonymousUser
@@ -21,71 +20,31 @@ from apps.conversations.templatetags.conversation_tags import (
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-class BaseCssTests(SimpleTestCase):
-    """O base.css deve estar sintaticamente íntegro.
-
-    O dano de merge anterior deixou chaves de bloco e comentários
-    desbalanceados, aninhando regras e quebrando bolhas de mensagem.
-    """
-
-    def _css_sem_comentarios(self) -> str:
-        css = (BASE_DIR / "static" / "css" / "base.css").read_text(
-            encoding="utf-8"
-        )
-        return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-
-    def test_chaves_do_css_estao_balanceadas(self):
-        css = self._css_sem_comentarios()
-        self.assertEqual(
-            css.count("{"),
-            css.count("}"),
-            "base.css tem chaves desbalanceadas (bloco aberto sem fechar)",
-        )
-
-    def test_nao_ha_chaves_de_comentario_orfas(self):
-        css = (BASE_DIR / "static" / "css" / "base.css").read_text(
-            encoding="utf-8"
-        )
-        # Um "*/" sem "/*" correspondente indica comentário corrompido.
-        aberturas = len(re.findall(r"/\*", css))
-        fechamentos = len(re.findall(r"\*/", css))
-        self.assertEqual(aberturas, fechamentos)
-
-    def test_classes_da_interface_estao_definidas(self):
-        css = (BASE_DIR / "static" / "css" / "base.css").read_text(
-            encoding="utf-8"
-        )
-        for classe in (
-            ".container",
-            ".conversas",
-            ".conversa-item",
-            ".chat-mensagem--sem-conhecimento",
-        ):
-            self.assertIn(classe, css, f"classe {classe} ausente do base.css")
-
-
 class TailwindCssTests(SimpleTestCase):
-    """Issue #67 — Tailwind CSS integrado sem regressão visual."""
+    """Issues #67 e #70 — layout em Tailwind com o visual do shadcn/ui."""
 
-    def test_base_html_carrega_tailwind_depois_do_base_css(self):
+    def _css(self) -> str:
+        return (BASE_DIR / "static" / "css" / "tailwind.css").read_text(
+            encoding="utf-8"
+        )
+
+    def test_base_html_carrega_apenas_o_tailwind(self):
         html = (BASE_DIR / "templates" / "base.html").read_text(
             encoding="utf-8"
         )
         self.assertIn("css/tailwind.css", html)
-        self.assertLess(html.index("css/base.css"), html.index("css/tailwind.css"))
+        self.assertNotIn("css/base.css", html)
 
-    def test_tailwind_gera_apenas_classes_com_prefixo(self):
-        # Sem prefixo, utilities como .container colidiriam com o base.css.
-        css = (BASE_DIR / "static" / "css" / "tailwind.css").read_text(
-            encoding="utf-8"
-        )
-        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-        classes = re.findall(r"(?<![\w-])\.(-?[A-Za-z_\\][\w\\:.-]*)", css)
-        for classe in classes:
-            self.assertTrue(
-                classe.startswith("tw\\:"),
-                f"classe .{classe} gerada sem o prefixo tw:",
-            )
+    def test_componentes_do_design_system_estao_no_css(self):
+        css = self._css()
+        for classe in (".btn", ".btn-outline", ".card", ".badge", ".alert", ".list"):
+            self.assertIn(classe, css, f"classe {classe} ausente do tailwind.css")
+
+    def test_classes_usadas_nos_templates_foram_geradas(self):
+        # O CSS versionado precisa estar em dia com os templates (CI #67).
+        css = self._css()
+        for classe in ("max-w-5xl", "text-muted-foreground", "sm\\:grid-cols-2"):
+            self.assertIn(classe, css, f"utility {classe} ausente do tailwind.css")
 
 
 class EntradaDoChatTests(TestCase):
@@ -105,7 +64,7 @@ class EntradaDoChatTests(TestCase):
         resp = self.client.get(reverse("conversations:conversation_list"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Nenhuma conversa ainda.")
-        self.assertContains(resp, 'class="botao"')
+        self.assertContains(resp, 'class="btn"')
         self.assertContains(resp, "Nova conversa")
 
     def test_lista_renderiza_conversas_como_itens_estilizados(self):
