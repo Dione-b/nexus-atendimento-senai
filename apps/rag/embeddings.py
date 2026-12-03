@@ -1,6 +1,6 @@
 """Geração de embeddings dos trechos com o modelo de embeddings do projeto.
 
-Decisão registrada no README (seção 15): a geração usa uma API compatível
+Decisão registrada em docs/decisoes.md: a geração usa uma API compatível
 com OpenAI — endpoint, modelo, dimensão e lotes são configurados pelas
 variáveis de ambiente `EMBEDDING_*` (veja `.env.example`).
 

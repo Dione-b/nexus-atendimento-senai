@@ -7,7 +7,7 @@ from django.conf import settings
 
 from .models import Document
 
-# Formatos do MVP (README seção 6 — US10): PDF, TXT e MD.
+# Formatos do MVP (docs/especificacao.md, seção 4 — US10): PDF, TXT e MD.
 FORMATOS_PERMITIDOS = {
     ".pdf": {"application/pdf"},
     ".txt": {"text/plain", "application/octet-stream"},

@@ -1,7 +1,7 @@
 """Estratégias de chunking: extração de texto e divisão dos documentos em trechos.
 
 Este módulo é responsável pela etapa de *chunking* do pipeline de ingestão
-(README, seção 7): extrair o texto bruto de arquivos PDF/TXT/MD e dividi-lo
+(README, seção 4): extrair o texto bruto de arquivos PDF/TXT/MD e dividi-lo
 em trechos (chunks) de tamanho configurável, com sobreposição, preservando
 parágrafos e títulos para manter o contexto.
 

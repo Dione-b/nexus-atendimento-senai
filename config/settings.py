@@ -144,7 +144,7 @@ DATABASES = {
 }
 
 # ---------------------------------------------------------------------
-# Embeddings (API compatível com OpenAI — decisão da seção 15 do README)
+# Embeddings (API compatível com OpenAI — decisão em docs/decisoes.md)
 # ---------------------------------------------------------------------
 # Endpoint da API (qualquer provedor compatível: Ollama local, OpenAI,
 # Azure, Groq, LiteLLM etc.).
@@ -239,7 +239,7 @@ if RAG_CONTEXT_MAX_TOKENS < 1:
 LLM_PRICE_INPUT_PER_MTOK = float(env("LLM_PRICE_INPUT_PER_MTOK", "0.10"))
 LLM_PRICE_OUTPUT_PER_MTOK = float(env("LLM_PRICE_OUTPUT_PER_MTOK", "0.50"))
 
-# Limites aceitáveis (decisão registrada no README, seção 15). O painel
+# Limites aceitáveis (decisão registrada em docs/decisoes.md). O painel
 # /admin/metricas/ compara os valores medidos com estes limites.
 METRIC_LIMIT_TOTAL_P95_MS = int(env("METRIC_LIMIT_TOTAL_P95_MS", "8000"))
 METRIC_LIMIT_LLM_P95_MS = int(env("METRIC_LIMIT_LLM_P95_MS", "6000"))
@@ -314,7 +314,7 @@ STORAGES = {
 }
 
 MEDIA_URL = "media/"
-# A pasta `documents/` (seção 9 do README) é a MEDIA_ROOT: é nela que os
+# A pasta `documents/` (seção 3 do README) é a MEDIA_ROOT: é nela que os
 # arquivos enviados pela base de conhecimento são armazenados (issue #5).
 MEDIA_ROOT = BASE_DIR / "documents"
 

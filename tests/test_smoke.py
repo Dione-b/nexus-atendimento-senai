@@ -29,7 +29,7 @@ class SmokeTestCase(SimpleTestCase):
         self.assertIsInstance(settings.DEBUG, bool)
 
     def test_pacotes_dos_apps_importaveis(self):
-        """Todos os pacotes de apps previstos na seção 9 do README existem."""
+        """Todos os pacotes de apps previstos na seção 3 do README existem."""
         for modulo in MODULOS_APPS:
             with self.subTest(modulo=modulo):
                 importlib.import_module(modulo)

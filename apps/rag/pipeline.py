@@ -45,7 +45,7 @@ INSUFFICIENT_MESSAGE = (
     "Posso encaminhar você a um atendente humano ou você pode perguntar de outra forma."
 )
 
-# Estimativa local de tokens (decisão registrada no README, seção 15):
+# Estimativa local de tokens (decisão registrada em docs/decisoes.md):
 # 1 token ≈ 3 caracteres, conservador para português — sem dependência nem
 # chamada de rede extra. O limite vem de RAG_CONTEXT_MAX_TOKENS.
 CHARS_PER_TOKEN = 3
@@ -175,7 +175,7 @@ def _process_question(
     except RetrievalError as exc:
         medidas["retrieval_ms"] = _elapsed_ms(inicio_busca)
         # Busca indisponível (embeddings/banco): mensagem amigável, sem
-        # expor dados internos (seção 13 do README). A falha fica
+        # expor dados internos (docs/especificacao.md, seção 8). A falha fica
         # registrada para o painel de falhas (US22).
         logger.exception("recuperacao_falhou pergunta=%r", question)
         ProcessingEvent.objects.create(

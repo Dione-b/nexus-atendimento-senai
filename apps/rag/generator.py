@@ -1,7 +1,7 @@
 """Geração de respostas pelo LLM a partir do contexto recuperado.
 
 Integra a API da Anthropic (Claude), conforme a decisão registrada na issue #28
-e na seção 15 do README. Toda a configuração vem de variáveis de ambiente
+e em docs/decisoes.md. Toda a configuração vem de variáveis de ambiente
 (RNF Portabilidade), documentadas no `.env.example`: `ANTHROPIC_API_KEY`,
 `ANTHROPIC_MODEL`, `LLM_TIMEOUT`, `LLM_MAX_RETRIES`, `LLM_MAX_TOKENS`,
 `LLM_SYSTEM_PROMPT`, `LLM_FALLBACK_MESSAGE` e afins.

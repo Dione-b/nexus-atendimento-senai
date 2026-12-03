@@ -1,6 +1,6 @@
 """Código de vínculo entre a conta Web e o chat do Telegram (issue #27).
 
-Fluxo (decisão registrada na seção 15 do README):
+Fluxo (decisão registrada em docs/decisoes.md, item 1.11):
 1. o cliente faz login no site e vê seu código em ``/conta/``;
 2. no Telegram ele envia ``/vincular <código>``;
 3. o chat passa a ser resolvido para a mesma conta (identidade única,
