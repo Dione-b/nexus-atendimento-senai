@@ -2,10 +2,10 @@
 
 Registro das decisões de arquitetura do projeto, com o contexto, o que foi
 escolhido e onde isso foi implementado. Este documento é a versão arquivada e
-organizada da seção 15 do `README.md`, que agora aponta para cá.
+organizada da antiga seção 15 do `README.md`.
 
-- **RNF atendido:** Portabilidade e Manutenibilidade (README, seção 11).
-- **Fonte:** seção 15 do `README.md` e as issues indicadas em cada item.
+- **RNF atendido:** Portabilidade e Manutenibilidade (`docs/especificacao.md`, seção 6).
+- **Fonte:** antiga seção 15 do `README.md` e as issues indicadas em cada item.
 
 > Quando uma decisão pendente for tomada, mova-a para "Decisões registradas"
 > informando data, issue e o arquivo de código correspondente.
@@ -20,8 +20,8 @@ Adotados para simplificar o desenvolvimento do MVP:
 
 | Decisão | Escolha | Onde |
 | --- | --- | --- |
-| Nome fictício | Nexus Atendimento | `README.md`, seção 1 |
-| Arquitetura | Monólito modular (`config/` + `apps/`) | `README.md`, seção 9 |
+| Nome fictício | Nexus Atendimento | `docs/especificacao.md`, seção 1 |
+| Arquitetura | Monólito modular (`config/` + `apps/`) | `README.md`, seção 3 |
 | Banco | PostgreSQL + pgvector num único serviço (relacional e vetorial) | `docker-compose.yml` |
 | Interface | Django Templates + HTMX, mobile-first | `templates/`, `static/` |
 | Estilos | Tailwind CSS com o visual do shadcn/ui (item 1.12) | `assets/tailwind.css` → `static/css/tailwind.css` |
@@ -153,7 +153,7 @@ o job de deploy publica a imagem no GitHub Container Registry
 `pip install -r requirements-dev.txt`, `ruff check .` e
 `python manage.py test` (com o banco no ar).
 
-Passo a passo de execução na seção 16 do `README.md`.
+Passo a passo de execução na seção 7 do `README.md`.
 
 ### 1.10 Métricas e limites de qualidade, custo e latência — issue #29
 
@@ -243,7 +243,7 @@ que falha se o CSS versionado estiver desatualizado) e
 `tests/test_interface.py::TailwindCssTests`.
 
 Consequências operacionais: ao mudar classes em um template,
-rode o build (README §16.6) e commite o `static/css/tailwind.css`; caso
+rode o build (README, seção 6) e commite o `static/css/tailwind.css`; caso
 contrário a CI falha. Atualizar o Tailwind = trocar a versão na CI e no
 comando de build e regenerar o CSS.
 

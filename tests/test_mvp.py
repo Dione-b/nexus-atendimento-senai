@@ -1,6 +1,6 @@
 """Testes de integração do MVP (issue #24 — Sprint 06).
 
-Um teste por cenário central da seção 13 do README, ligando os componentes
+Um teste por cenário central da seção 8 de docs/especificacao.md, ligando os componentes
 reais: upload → ingestão → busca vetorial → pipeline → canais. Somente as
 APIs externas (embeddings e LLM) são mockadas — nada chama a rede.
 

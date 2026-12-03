@@ -1,6 +1,6 @@
 """Ingestão de documentos na base de conhecimento (issue #8).
 
-Orquestra o pipeline de ingestão (README, seção 7):
+Orquestra o pipeline de ingestão (README, seção 4):
 extração e chunking (`chunking.py`) → embeddings (`embeddings.py`).
 
 Transições de status: pendente → indexando → indexado | erro.

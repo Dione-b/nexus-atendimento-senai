@@ -62,4 +62,4 @@ Se o token estiver válido, o comando exibirá o nome e o `@username` do bot con
 
 ## 6. Webhook em desenvolvimento (issue #53)
 
-Além do polling (`run_telegram_bot`), o bot pode receber mensagens por webhook: o túnel ngrok do `docker-compose.yml` (perfil `tooling`) expõe a porta 8000 local para o `api.telegram.org`. O fluxo completo — variáveis no `.env`, subida do túnel, registro com `python manage.py telegram_webhook set` e validação do secret no endpoint — está documentado na seção **16. Execução local** do README raiz.
+Além do polling (`run_telegram_bot`), o bot pode receber mensagens por webhook: o túnel ngrok do `docker-compose.yml` (perfil `tooling`) expõe a porta 8000 local para o `api.telegram.org`. O fluxo completo — variáveis no `.env`, subida do túnel, registro com `python manage.py telegram_webhook set` e validação do secret no endpoint — está documentado na seção **7.5 Bot do Telegram** do README raiz.

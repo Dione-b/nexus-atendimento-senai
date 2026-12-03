@@ -1,7 +1,7 @@
 """Testes de documentação (Sprint 06, issue #25).
 
 Protegem os critérios de aceitação que são verificáveis mecanicamente:
-as tabelas de variáveis de ambiente da seção 16.3 precisam continuar
+as tabelas de variáveis de ambiente da seção 7.3 do README precisam continuar
 alinhadas ao `.env.example` (nos dois sentidos), e os links do README
 precisam apontar para arquivos que existem.
 
@@ -40,13 +40,13 @@ def variaveis_do_env_example() -> set[str]:
 
 
 def variaveis_da_tabela_do_readme() -> set[str]:
-    """Primeira coluna das tabelas da seção 16.3 do README."""
-    tabelas = secao(ler(README), "### **16.3", "### **16.4")
+    """Primeira coluna das tabelas da seção 7.3 do README."""
+    tabelas = secao(ler(README), "### 7.3", "### 7.4")
     return set(re.findall(r"^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|", tabelas, re.MULTILINE))
 
 
 class VariaveisDeAmbienteTests(SimpleTestCase):
-    """A seção 16.3 e o `.env.example` devem listar as mesmas variáveis."""
+    """A seção 7.3 e o `.env.example` devem listar as mesmas variáveis."""
 
     def test_env_example_foi_lido(self):
         # Protege contra um parse quebrado que passaria silenciosamente.
@@ -54,7 +54,7 @@ class VariaveisDeAmbienteTests(SimpleTestCase):
 
     def test_tabela_cobre_todo_o_env_example(self):
         faltando = variaveis_do_env_example() - variaveis_da_tabela_do_readme()
-        self.assertFalse(faltando, f"Ausentes na seção 16.3: {sorted(faltando)}")
+        self.assertFalse(faltando, f"Ausentes na seção 7.3: {sorted(faltando)}")
 
     def test_tabela_nao_documenta_variavel_inexistente(self):
         sobrando = variaveis_da_tabela_do_readme() - variaveis_do_env_example()
@@ -92,7 +92,7 @@ class ReferenciasDoReadmeTests(SimpleTestCase):
                 self.assertRegex(texto, rf"(?m)^{re.escape(titulo)}\s*$")
 
     def test_secao_de_execucao_tem_os_passos(self):
-        execucao = secao(ler(README), "## **16.", "### **16.3")
+        execucao = secao(ler(README), "## 7. Como rodar", "### 7.3")
         for passo in ("docker compose up -d db", "manage.py migrate", "manage.py runserver"):
             with self.subTest(passo=passo):
                 self.assertIn(passo, execucao)

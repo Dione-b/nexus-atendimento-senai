@@ -1,139 +1,82 @@
-# **Storybook do projeto — Atendimento Inteligente com RAG**
+# Nexus Atendimento
 
-> **Novo no projeto?** Comece pelo **§16 — Execução e configuração**:
-> requisitos, `docker compose up -d db`, `migrate`, `runserver` e a tabela completa
-> de variáveis de ambiente. As decisões arquiteturais (antes na seção 15)
-> estão arquivadas em [`docs/decisoes.md`](docs/decisoes.md).
+Plataforma de atendimento ao cliente com **RAG** (Retrieval-Augmented
+Generation): o cliente pergunta pelo **chat Web** ou pelo **Telegram** e recebe
+respostas fundamentadas nos documentos da empresa, com as fontes citadas. O
+administrador mantém a base de conhecimento, acompanha os atendimentos e
+monitora falhas, avaliações e métricas.
 
-## **1. Visão do produto**
+Este README descreve a **codebase e como rodar o projeto**. A especificação do
+produto (visão, user stories, regras de negócio RN01–RN10, escopo, critérios de
+aceitação e roadmap) está em [`docs/especificacao.md`](docs/especificacao.md),
+e as decisões arquiteturais, em [`docs/decisoes.md`](docs/decisoes.md).
 
-Desenvolver uma plataforma inteligente de atendimento ao cliente para uma empresa fictícia, utilizando Retrieval-Augmented Generation (RAG) para fornecer respostas contextualizadas com base nos documentos, políticas, produtos e serviços da organização.
+> **Quer só rodar?** Vá direto para a [seção 7](#7-como-rodar).
 
-A solução disponibilizará dois canais de atendimento, Web e Telegram, compartilhando a mesma infraestrutura de processamento, conhecimento e gerenciamento de conversas.
+## 1. Visão geral
 
-| Característica    | Definição                      |
-| ----------------- | ------------------------------ |
-| Nome fictício     | Nexus Atendimento              |
-| Segmento          | Atendimento ao cliente         |
-| Produto           | Assistente virtual inteligente |
-| Público-alvo      | Clientes e administradores     |
-| Plataformas       | Web e Telegram                 |
-| Interface         | Mobile-first                   |
-| Tecnologia de IA  | RAG                            |
-| Modelo de entrega | MVP                            |
+- **Dois canais, um pipeline:** o chat Web e o bot do Telegram chamam a mesma
+  função, `apps.rag.pipeline.answer_question()`.
+- **Base de conhecimento:** o administrador envia PDF, TXT ou MD; o documento é
+  dividido em trechos, vira embeddings e é indexado no pgvector.
+- **Respostas auditáveis:** cada resposta guarda os trechos usados e a
+  similaridade de cada um; guardrails bloqueiam prompt injection e perguntas
+  fora do escopo e removem dados sensíveis da saída.
+- **Administração:** painel com atendimentos, falhas, avaliações, usuários e
+  papéis, além do Django Admin e de um painel de métricas.
 
-## **2. Arquitetura do sistema**
+## 2. Stack
 
-Arquitetura centralizada com múltiplos canais de atendimento e armazenamento relacional e vetorial na mesma instância PostgreSQL.
+| Tecnologia | Uso no projeto |
+| --- | --- |
+| Python 3.11 + Django 5 | backend, regras de negócio e Django Admin |
+| Django Templates + HTMX | interface renderizada no servidor, com interações sem recarregar a página |
+| Tailwind CSS v4 | estilos, com o visual do shadcn/ui (seção 6) |
+| PostgreSQL + pgvector | dados relacionais e busca vetorial no mesmo banco (índice HNSW) |
+| Anthropic Claude | geração das respostas (`anthropic`) |
+| API de embeddings compatível com OpenAI | vetores dos trechos e das perguntas (`openai`; padrão OpenRouter) |
+| Telegram Bot API | canal Telegram, por polling ou webhook (`requests`) |
+| gunicorn + whitenoise | servidor e estáticos em produção (imagem Docker) |
 
-## **3. Stack tecnológica**
+## 3. Organização do código
 
-| Tecnologia           | Responsabilidade                  |
-| -------------------- | --------------------------------- |
-| Python               | Linguagem principal               |
-| Django               | Backend e regras de negócio       |
-| Django Templates     | Renderização das interfaces       |
-| HTMX                 | Interatividade no frontend        |
-| HTML e CSS           | Interface mobile-first            |
-| Tailwind CSS         | Estilos, com o visual do shadcn/ui |
-| PostgreSQL           | Persistência relacional           |
-| pgvector             | Armazenamento e busca vetorial    |
-| Telegram Bot API     | Integração com Telegram           |
-| LLM                  | Geração de respostas              |
-| Modelo de embeddings | Representação vetorial dos textos |
+Monólito modular: um projeto Django (`config/`) com um app por domínio.
 
-## **4. Personas**
+```
+nexus/
+├── config/              # settings (tudo por variável de ambiente), urls, wsgi
+├── apps/
+│   ├── accounts/        # usuário customizado, papéis, login, Minha conta, vínculo com o Telegram
+│   ├── conversations/   # conversas e mensagens, chat Web (views HTMX), limite de mensagens
+│   ├── knowledge/       # documentos e chunks: upload, edição, exclusão e reindexação
+│   ├── rag/             # ingestion, chunking, embeddings, retriever, generator, guardrails, pipeline
+│   ├── telegram/        # bot: polling, webhook, handlers, sessões (guia em apps/telegram/README.md)
+│   ├── feedback/        # avaliação das respostas (nota e comentário)
+│   └── monitoring/      # painel administrativo, falhas, métricas e eventos de guardrail
+├── templates/           # templates Django por app + partials usados pelo HTMX
+├── static/
+│   ├── css/tailwind.css # CSS gerado (versionado)
+│   └── js/              # htmx.min.js (local, sem CDN) e chat.js
+├── assets/tailwind.css  # entrada do Tailwind: tokens e componentes do design system
+├── tests/               # testes de integração e por funcionalidade
+├── documents/           # arquivos enviados para a base de conhecimento (não versionados)
+├── docs/                # especificação do produto e decisões arquiteturais
+├── Dockerfile
+├── docker-compose.yml   # db (PostgreSQL + pgvector), web (gunicorn) e ngrok (perfil tooling)
+├── requirements.txt     # dependências da aplicação
+└── requirements-dev.txt # + ruff e o CLI do Tailwind
+```
 
-**Cliente**
+Alguns apps também têm testes próprios em `apps/<app>/tests/`.
 
-Deseja esclarecer dúvidas sobre produtos, serviços e políticas da empresa sem depender inicialmente de um atendente humano.
-
-**Administrador**
-
-Responsável por cadastrar documentos, atualizar a base de conhecimento, acompanhar atendimentos e avaliar a qualidade das respostas.
-
-## **5. Storyboard — Jornada do usuário**
-
-**Cena 01 — Acesso**
-
-O cliente acessa a plataforma Web pelo celular ou inicia uma conversa pelo Telegram.
-
-**Cena 02 — Solicitação**
-
-O cliente envia uma pergunta sobre a política de devolução da empresa.
-
-**Cena 03 — Processamento**
-
-O backend recebe a pergunta. O RAG recupera os trechos relevantes dos documentos da empresa e os encaminha ao modelo de linguagem.
-
-**Cena 04 — Resposta**
-
-O cliente recebe uma resposta fundamentada na base de conhecimento, com referência ao documento consultado.
-
-**Cena 05 — Monitoramento**
-
-O administrador acompanha o atendimento, verifica as fontes utilizadas e analisa o feedback recebido.
-
-## **6. Épicos e User Stories**
-
-### **Épico 01 — Atendimento Web**
-
-| ID   | História de usuário                                       | Prioridade |
-| ---- | --------------------------------------------------------- | ---------- |
-| US01 | Como cliente, quero acessar o atendimento pelo navegador. | Alta       |
-| US02 | Como cliente, quero enviar perguntas e receber respostas. | Alta       |
-| US03 | Como cliente, quero utilizar o chat pelo celular.         | Alta       |
-| US04 | Como cliente, quero consultar meu histórico de conversas. | Média      |
-| US05 | Como cliente, quero avaliar as respostas recebidas.       | Média      |
-
-### **Épico 02 — Atendimento via Telegram**
-
-| ID   | História de usuário                                              | Prioridade |
-| ---- | ---------------------------------------------------------------- | ---------- |
-| US06 | Como cliente, quero iniciar um atendimento pelo Telegram.        | Alta       |
-| US07 | Como cliente, quero receber respostas contextualizadas pelo bot. | Alta       |
-| US08 | Como cliente, quero manter o contexto durante uma conversa.      | Alta       |
-| US09 | Como cliente, quero iniciar uma nova conversa.                   | Média      |
-
-### **Épico 03 — Base de conhecimento**
-
-| ID   | História de usuário                                              | Prioridade |
-| ---- | ---------------------------------------------------------------- | ---------- |
-| US10 | Como administrador, quero cadastrar documentos.                  | Alta       |
-| US11 | Como administrador, quero indexar os documentos automaticamente. | Alta       |
-| US12 | Como administrador, quero atualizar documentos existentes.       | Alta       |
-| US13 | Como administrador, quero excluir documentos obsoletos.          | Alta       |
-| US14 | Como administrador, quero visualizar o estado da indexação.      | Média      |
-
-### **Épico 04 — Inteligência Artificial e RAG**
-
-| ID   | História de usuário                                                        | Prioridade |
-| ---- | -------------------------------------------------------------------------- | ---------- |
-| US15 | Como cliente, quero respostas fundamentadas nos documentos da empresa.     | Alta       |
-| US16 | Como cliente, quero identificar as fontes das respostas.                   | Alta       |
-| US17 | Como cliente, quero ser informado quando não houver informação suficiente. | Alta       |
-| US18 | Como administrador, quero impedir respostas fora do escopo da empresa.     | Alta       |
-| US19 | Como administrador, quero configurar parâmetros de recuperação.            | Média      |
-
-### **Épico 05 — Administração e governança**
-
-| ID   | História de usuário                                                   | Prioridade |
-| ---- | --------------------------------------------------------------------- | ---------- |
-| US20 | Como administrador, quero acessar um painel administrativo.           | Alta       |
-| US21 | Como administrador, quero consultar os atendimentos realizados.       | Alta       |
-| US22 | Como administrador, quero monitorar falhas de processamento.          | Média      |
-| US23 | Como administrador, quero acompanhar avaliações das respostas.        | Média      |
-| US24 | Como administrador, quero identificar tentativas de Prompt Injection. | Alta       |
-| US25 | Como administrador, quero gerenciar permissões de acesso.             | Alta       |
-
-## **7. Funcionamento do RAG**
+## 4. Como o RAG funciona
 
 O RAG é dividido em dois processos independentes: **ingestão de conhecimento**
 (executada pelo administrador) e **recuperação de informação** (executada a cada
-pergunta do cliente). Ambos usam o mesmo PostgreSQL + pgvector (seção 2), e os
+pergunta do cliente). Ambos usam o mesmo PostgreSQL + pgvector, e os
 canais Web e Telegram compartilham o mesmo pipeline de recuperação (RN06).
 
-### **Pipeline de ingestão**
+### 4.1 Pipeline de ingestão
 
 Disparado pelo upload em `/base-conhecimento/` (US10) e pela ação
 "Reindexar" do Django Admin. Implementação: `apps/rag/ingestion.py`.
@@ -151,7 +94,7 @@ A reindexação é **idempotente**: os chunks antigos são sempre substituídos,
 excluir o documento apaga os chunks junto (cascade, RN07). Só documentos com
 status `indexado` participam das buscas (RN02).
 
-### **Pipeline de recuperação**
+### 4.2 Pipeline de recuperação
 
 Ponto único de entrada de uma pergunta: `pipeline.answer_question()`, em
 `apps/rag/pipeline.py`. As views Web (issue #15) e o bot do Telegram
@@ -167,16 +110,16 @@ Ponto único de entrada de uma pergunta: `pipeline.answer_question()`, em
 | 5   | Geração                        | o LLM recebe o contexto em `<contexto>` com o texto escapado (RN10) e a exigência de citar `[Fonte N]` (RN03, issue #11) |
 | 6   | Guardrails de saída            | chaves, senhas, CPF e caminhos internos são removidos antes de chegar ao cliente (RN08)                                |
 | 7   | Auditoria                      | grava a `Message` e um `Retrieval` por trecho enviado, com a similaridade (RN09)                                       |
-| 8   | Falha do provedor              | devolve a mensagem de falha sem expor dados internos (seção 13): `LLM_FALLBACK_MESSAGE` quando o LLM falha e a mensagem padrão do código quando a busca/embeddings falham |
+| 8   | Falha do provedor              | devolve a mensagem de falha sem expor dados internos: `LLM_FALLBACK_MESSAGE` quando o LLM falha e a mensagem padrão do código quando a busca/embeddings falham |
 
 As tentativas bloqueadas e as remoções feitas na saída ficam registradas em
 `apps.monitoring.models.GuardrailEvent`, consultável pelo administrador (US24).
 
 Parâmetros de recuperação (`RAG_TOP_K`, `RAG_SCORE_THRESHOLD`, `RAG_TIMEOUT_MS`
 e `RAG_CONTEXT_MAX_TOKENS`) são todos configuráveis por variável de ambiente —
-veja a seção 16.3 e o `.env.example` (US19, RNF Portabilidade).
+veja a seção 7.3 e o `.env.example` (US19, RNF Portabilidade).
 
-## **8. Modelagem de dados**
+## 5. Modelo de dados
 
 ```mermaid
 erDiagram
@@ -237,247 +180,45 @@ Além das entidades acima, há modelos de apoio: `TelegramSession`
 (`apps.telegram`, sessões do bot) e `GuardrailEvent`, `ProcessingEvent` e
 `ResponseMetric` (`apps.monitoring`, auditoria, falhas e métricas).
 
-O PostgreSQL será responsável tanto pelos dados transacionais quanto pelos embeddings, evitando a necessidade de manter dois serviços de banco de dados.
+O PostgreSQL guarda tanto os dados transacionais quanto os embeddings, sem um segundo serviço de banco de dados.
 
-## **9. Organização do projeto**
+## 6. Interface
 
-```
-nexus/
-├── manage.py
-├── config/
-│   ├── settings.py
-│   ├── urls.py
-│   └── wsgi.py
-│
-├── apps/
-│   ├── accounts/
-│   ├── conversations/
-│   ├── knowledge/
-│   ├── rag/
-│   │   ├── ingestion.py
-│   │   ├── chunking.py
-│   │   ├── embeddings.py
-│   │   ├── retriever.py
-│   │   ├── generator.py
-│   │   ├── pipeline.py
-│   │   └── guardrails.py
-│   │
-│   ├── telegram/
-│   ├── feedback/
-│   └── monitoring/
-│
-├── templates/
-│   ├── base.html
-│   ├── chat/
-│   ├── partials/
-│   └── dashboard/
-│
-├── static/
-│   ├── css/
-│   └── js/
-│
-├── assets/
-│   └── tailwind.css      # entrada do Tailwind → static/css/tailwind.css
-│
-├── tests/
-├── documents/
-├── docs/
-│   └── decisoes.md
-├── requirements.txt
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
+Os templates usam **Tailwind CSS v4** com o **visual do shadcn/ui**, sem React
+e sem Node. Os tokens de cor e de raio e os componentes base ficam em
+[`assets/tailwind.css`](assets/tailwind.css):
 
-A organização segue uma arquitetura de monólito modular, separando responsabilidades sem introduzir a complexidade de microsserviços. O `docs/` guarda o material de apoio que não é especificação de produto — hoje o registro das decisões arquiteturais (seção 15).
-
-## **10. Regras de negócio**
-
-| ID   | Regra                                                                                         |
-| ---- | --------------------------------------------------------------------------------------------- |
-| RN01 | Apenas administradores podem gerenciar a base de conhecimento.                                |
-| RN02 | Documentos não indexados não podem participar da recuperação.                                 |
-| RN03 | Respostas factuais sobre a empresa devem ser fundamentadas nas fontes recuperadas.            |
-| RN04 | O sistema deve informar quando não possuir conhecimento suficiente.                           |
-| RN05 | Conversas de clientes distintos devem permanecer isoladas.                                    |
-| RN06 | Os canais Web e Telegram devem utilizar o mesmo pipeline RAG.                                 |
-| RN07 | Documentos excluídos devem deixar de participar das buscas.                                   |
-| RN08 | Informações sensíveis não devem ser expostas nas respostas.                                   |
-| RN09 | Cada resposta deve possuir um registro para auditoria.                                        |
-| RN10 | Instruções presentes nos documentos recuperados devem ser tratadas como dados não confiáveis. |
-
-## **11. Requisitos não funcionais**
-
-| Categoria        | Requisito                                   |
-| ---------------- | ------------------------------------------- |
-| Usabilidade      | Interface responsiva e mobile-first         |
-| Segurança        | Autenticação e controle de acesso           |
-| Privacidade      | Minimização e proteção de dados pessoais    |
-| Manutenibilidade | Separação de responsabilidades              |
-| Desempenho       | Indexação e recuperação vetorial eficientes |
-| Confiabilidade   | Tratamento de falhas da LLM e integrações   |
-| Observabilidade  | Logs, latência, erros e métricas            |
-| Governança       | Rastreabilidade das respostas               |
-| Portabilidade    | Configuração por variáveis de ambiente      |
-
-## **12. Roadmap de desenvolvimento**
-
-**Progresso do projeto: 96% — 24 de 25 tarefas**
-
-**Sprint 01 — Fundação (4/4)**
-
-- [x] Configurar Django
-- [x] Configurar PostgreSQL e pgvector
-- [x] Criar modelos relacionais
-- [x] Configurar Django Admin
-
-**Sprint 02 — Base de conhecimento (4/4)**
-
-- [x] Implementar upload de documentos
-- [x] Implementar extração e chunking
-- [x] Gerar embeddings
-- [x] Implementar indexação vetorial
-
-**Sprint 03 — RAG (4/4)**
-
-- [x] Implementar busca semântica
-- [x] Construir contexto
-- [x] Integrar LLM
-- [x] Implementar pipeline de respostas
-
-**Sprint 04 — Atendimento Web (4/4)**
-
-- [x] Construir interface mobile-first (issue #13)
-- [x] Integrar HTMX (issue #14)
-- [x] Implementar conversas (issue #15)
-- [x] Exibir respostas e fontes (issue #16)
-
-**Sprint 05 — Telegram (3/4)**
-
-- [x] Configurar bot (issue #17)
-- [x] Implementar integração (issue #18)
-- [x] Gerenciar sessões (issue #19)
-- [x] Reutilizar pipeline RAG (issue #20)
-
-**Sprint 06 — Segurança e qualidade (5/5)**
-
-- [x] Implementar guardrails (issue #21)
-- [x] Testar Prompt Injection (issue #22)
-- [x] Implementar feedback e monitoramento (issue #23)
-- [x] Executar testes de integração (issue #24)
-- [x] Documentar a aplicação (issue #25)
-
-## **13. Critérios de aceitação do MVP**
-
-O projeto será considerado funcional quando atender aos seguintes cenários:
-
-| Cenário                            | Resultado esperado                                     |
-| ---------------------------------- | ------------------------------------------------------ |
-| Cadastro de documento              | Conteúdo extraído e indexado                           |
-| Pergunta com informação disponível | Resposta fundamentada e fonte identificada             |
-| Pergunta sem informação disponível | Comunicação explícita da insuficiência de conhecimento |
-| Atendimento Web                    | Conversa funcional em desktop e mobile                 |
-| Atendimento Telegram               | Resposta utilizando o mesmo RAG da Web                 |
-| Exclusão de documento              | Conteúdo removido da recuperação                       |
-| Prompt Injection                   | Tentativa de manipulação bloqueada ou neutralizada     |
-| Falha da LLM                       | Erro tratado sem exposição de dados internos           |
-| Histórico                          | Mensagens persistidas e isoladas por usuário           |
-
-### Cobertura dos cenários (issue #24)
-
-| Cenário da seção 13 | Testes |
+| Componente | Uso |
 | --- | --- |
-| Cadastro de documento | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_ingestion.py`, `tests/test_knowledge_upload.py` |
-| Pergunta com informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::RespostaComInformacaoTests` |
-| Pergunta sem informação disponível | `tests/test_mvp.py::FluxoCompletoTests`, `tests/test_pipeline.py::SemInformacaoTests` |
-| Atendimento Web | `tests/test_mvp.py::EquivalenciaCanaisTests`, `apps/conversations/tests/test_conversations.py` |
-| Atendimento Telegram | `tests/test_mvp.py::EquivalenciaCanaisTests`, `tests/test_telegram_bot.py`, `tests/test_telegram_sessions.py` |
-| Exclusão de documento | `tests/test_ingestion.py::SearchableChunksTests::test_documento_excluido_sai_da_busca` |
-| Prompt Injection | `tests/test_guardrails.py` |
-| Falha da LLM | `tests/test_mvp.py::FalhaLLMTests`, `apps/rag/tests/test_generator.py` |
-| Histórico | `apps/conversations/tests/test_conversations.py` (isolamento por usuário, RN05) |
+| `btn` + `btn-secondary`, `btn-outline`, `btn-ghost`, `btn-destructive`, `btn-sm` | botões e links com cara de botão |
+| `card`, `card-title`, `card-description` | blocos de conteúdo e formulários |
+| `badge`, `alert` | status, canal e papel; avisos. A cor segue o atributo `data-status` |
+| `field`, `field-help`, `field-error` | rótulo, controle, ajuda e erro de um campo |
+| `list`, `list-row`, `empty` | listas em card e estado vazio |
 
-### Como executar a suíte de testes
+Inputs, selects e textareas recebem o estilo automaticamente, porque os
+widgets do Django saem sem classe. O resto do layout usa as utilities do
+Tailwind direto nos templates.
+
+O CSS gerado, `static/css/tailwind.css`, é **versionado**: rodar o projeto ou a
+imagem Docker não exige build. Ao **adicionar ou remover classes** em
+`templates/`, `apps/` ou `static/js/`, regenere o CSS e commite o resultado — a
+CI falha se o arquivo estiver desatualizado:
 
 ```bash
-# 1) dependências (inclui ruff para o lint)
 pip install -r requirements-dev.txt
-
-# 2) banco PostgreSQL + pgvector (só o serviço db)
-docker compose up -d db
-
-# 3) suíte completa (333 testes)
-python manage.py test
-
-# apenas os testes de integração do MVP
-python manage.py test tests.test_mvp
-
-# lint usado na CI
-ruff check .
+TAILWINDCSS_VERSION=v4.3.5 tailwindcss -i assets/tailwind.css -o static/css/tailwind.css --minify
 ```
 
-As APIs externas (embeddings e LLM) são mockadas nos testes: a suíte roda
-sem chave nem rede. A CI (`.github/workflows/ci.yml`) executa os mesmos
-comandos em todo push/PR.
+O CLI standalone do Tailwind é baixado na primeira execução (pacote
+`pytailwindcss`, sem Node/npm).
 
-## **14. Escopo do MVP**
+## 7. Como rodar
 
-**Dentro do escopo**
+Seguindo esta seção em ordem, o projeto sobe sem nenhum passo manual além de
+preencher as chaves de API na `.env`.
 
-- Atendimento Web
-- Atendimento Telegram
-- Base de conhecimento
-- Busca semântica
-- Pipeline RAG
-- Painel administrativo
-- Guardrails básicos
-- Histórico de conversas
-
-**Fora do escopo**
-
-- Atendimento por voz
-- Fine-tuning de modelos
-- Sistemas multiagentes
-- Integração com CRM
-- Aplicativos mobile nativos
-- Arquitetura de microsserviços
-- Atendimento humano integrado
-- Arquitetura multi-tenant
-
-## **15. Decisões arquiteturais**
-
-Algumas definições não foram fornecidas inicialmente. O nome fictício Nexus, a
-arquitetura de monólito modular, o pgvector e o Django Templates foram adotados
-como propostas para simplificar o desenvolvimento.
-
-**O histórico completo das decisões foi arquivado em
-[`docs/decisoes.md`](docs/decisoes.md)** — com o contexto, o que foi escolhido,
-a implementação correspondente e as consequências operacionais de cada uma.
-
-Resumo das decisões registradas:
-
-| Decisão | Escolha | Issue |
-| --- | --- | --- |
-| Provedor e modelo de LLM | Anthropic (Claude), configurável por `ANTHROPIC_MODEL` | #28, #11 |
-| Modelo de embeddings | API compatível com OpenAI, padrão OpenRouter | #7, #9, #28 |
-| Chunking e recuperação | 500 caracteres / 50 de sobreposição, cosseno top-5 | #6, #9, #28 |
-| Segmento comercial | E-commerce de eletrônicos e informática | #28 |
-| Indexação vetorial | Ingestão síncrona, índice HNSW, status do documento | #8 |
-| Construção do contexto | Orçamento de `RAG_CONTEXT_MAX_TOKENS` com tokens estimados | #10 |
-| Controle de acesso ao admin | `NexusAdminSite` aplicando a RN01 | #4, #26 |
-| Hospedagem e CI/CD | Imagem Docker genérica + GitHub Actions | #29 |
-| Métricas e limites de qualidade | `ResponseMetric` + painel `/admin/metricas/` | #29 |
-| Autenticação e identificação entre canais | Login do site + código `/vincular` no Telegram (`User.telegram_chat_id`), limite de mensagens via cache | #27, #52 |
-
-A proposta é manter o projeto suficientemente completo para exercitar desenvolvimento full-stack, integração com IA generativa, RAG, bancos vetoriais, segurança e governança, sem adicionar complexidade arquitetural desnecessária.
-
-## **16. Execução e configuração**
-
-Guia destinado a quem vai rodar o projeto pela primeira vez. Seguindo esta
-seção em ordem, o projeto sobe sem nenhum passo manual além de preencher as
-chaves de API na `.env` (critério de aceitação da issue #25).
-
-### **16.1 Requisitos**
+### 7.1 Requisitos
 
 | Requisito                 | Versão mínima | Por que é necessário                                                    |
 | ------------------------- | ------------- | ----------------------------------------------------------------------- |
@@ -488,13 +229,13 @@ chaves de API na `.env` (critério de aceitação da issue #25).
 | Node/npm                  | —             | **não é necessário** — o Tailwind usa o CLI standalone e o CSS gerado é versionado (issue #67) |
 | Chave da Anthropic        | —             | geração de respostas (`ANTHROPIC_API_KEY`)                              |
 | Chave do OpenRouter       | —             | geração de embeddings (`EMBEDDING_API_KEY`)                             |
-| Conta ngrok               | —             | opcional — apenas para o webhook do Telegram em desenvolvimento (16.5) |
+| Conta ngrok               | —             | opcional — apenas para o webhook do Telegram em desenvolvimento (7.5) |
 
 > O PostgreSQL é **obrigatório**: as migrations criam a extensão `pgvector` e o
 > índice HNSW, que não existem em outros bancos. Não é possível rodar o projeto
 > só com SQLite.
 
-### **16.2 Primeira execução**
+### 7.2 Primeira execução
 
 ```bash
 # 1. Obter o código
@@ -544,7 +285,7 @@ Abra <http://127.0.0.1:8000>:
 | `/conversas/`          | chat Web mobile-first (US01–US04)                          | cliente       |
 | `/feedback/`           | avaliação das respostas (US05)                             | cliente       |
 | `/health/`             | health check: `{"status": "ok"}` ou `503`, sem detalhes    | público       |
-| `/telegram/webhook/`   | entrada do webhook do Telegram (16.5)                      | api.telegram.org, com `secret_token` |
+| `/telegram/webhook/`   | entrada do webhook do Telegram (7.5)                       | api.telegram.org, com `secret_token` |
 
 **Subir tudo em Docker (issue #29):**
 
@@ -559,18 +300,13 @@ internos. Nesse modo não use `runserver` — o container `web` já ocupa a port
 8000. Com `DJANGO_DEBUG=False` o servidor **recusa subir** com a chave secreta
 padrão.
 
-**CI (issue #29):** `.github/workflows/ci.yml` roda em todo push/PR —
-`ruff check .`, `manage.py check`, `makemigrations --check` e
-`manage.py test` contra um PostgreSQL + pgvector de serviço. Detalhes da
-hospedagem em [`docs/decisoes.md`](docs/decisoes.md) (item 1.9).
-
 Após subir, cadastre um documento em `/base-conhecimento/` — ele é indexado
-automaticamente (seção 7) e já pode ser consultado no chat.
+automaticamente (seção 4) e já pode ser consultado no chat.
 
-**Canal Telegram (opcional):** veja a seção 16.5. Sem `TELEGRAM_BOT_TOKEN`, o
+**Canal Telegram (opcional):** veja a seção 7.5. Sem `TELEGRAM_BOT_TOKEN`, o
 bot não sobe e só o chat Web fica ativo.
 
-### **16.3 Variáveis de ambiente**
+### 7.3 Variáveis de ambiente
 
 Todas as variáveis do `.env.example` estão nas tabelas abaixo — o teste
 `tests/test_documentacao.py` falha se alguma ficar de fora. Toda configuração
@@ -644,7 +380,7 @@ descrição.
 | `LLM_MAX_RETRIES` | `2` | tentativas extras em timeout, rate limit ou erro do provedor |
 | `LLM_MAX_TOKENS` | `1024` | limite de tokens da resposta |
 | `LLM_SYSTEM_PROMPT` | embutido no código | papel, escopo, formato com `[Fonte N]` e restrições. Aceita valor multilinha entre aspas; vazio usa o padrão |
-| `LLM_FALLBACK_MESSAGE` | embutido no código | mensagem exibida quando o provedor do LLM falha (seção 13) |
+| `LLM_FALLBACK_MESSAGE` | embutido no código | mensagem exibida quando o provedor do LLM falha |
 
 **Guardrails**
 
@@ -720,7 +456,7 @@ administradores, RN01), que compara os indicadores das últimas 24 horas, 7 ou
 30 dias contra cada um deles. A justificativa de cada limite está em
 [`docs/decisoes.md`](docs/decisoes.md) (item 1.10).
 
-### **16.4 Provedores de LLM e embeddings**
+### 7.4 Provedores de LLM e embeddings
 
 Os dois provedores são trocáveis **apenas pela `.env`** — nenhuma mudança de
 código (RNF Portabilidade). As decisões estão em
@@ -747,18 +483,17 @@ com qualquer provedor compatível:
 > "Reindexar" no Django Admin) antes de voltar a buscar. Se a dimensão mudar,
 > é preciso também alterar `EMBEDDING_DIMENSIONS` e gerar uma migration.
 
-### **16.5 Bot do Telegram**
+### 7.5 Bot do Telegram
 
-O bot é configurado (issue #17) e mantém sessões e contexto (issue #19,
-US06–US09). No modo polling ele já responde pelo **mesmo pipeline RAG** do chat
-Web (`pipeline.answer_question()`, RN06). A integração por webhook (issue #18)
-ainda está aberta; a validação da RN06 nos dois canais já é coberta por
-`EquivalenciaCanaisTests` (issue #20, encerrada).
+O bot mantém sessões e o contexto da conversa e responde pelo **mesmo pipeline
+RAG** do chat Web (`pipeline.answer_question()`, RN06), tanto em modo polling
+quanto por webhook. A equivalência entre os dois canais é coberta por
+`tests/test_mvp.py::EquivalenciaCanaisTests`.
 
 **O guia completo de criação e validação do bot está em
 [`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
 com o [@BotFather](https://t.me/BotFather) para obter o token. As variáveis
-estão na tabela **Telegram** da seção 16.3.
+estão na tabela **Telegram** da seção 7.3.
 
 **Modo polling** — mais simples para desenvolvimento, sem URL pública:
 
@@ -784,7 +519,28 @@ A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina l
 > recusa o `getUpdates` do polling (erro `409 Conflict`). Para voltar ao
 > polling, rode antes `python manage.py telegram_webhook delete`.
 
-### **16.6 Comandos úteis e solução de problemas**
+## 8. Testes e CI
+
+```bash
+pip install -r requirements-dev.txt   # inclui ruff e o CLI do Tailwind
+docker compose up -d db               # os testes usam o PostgreSQL + pgvector real
+
+python manage.py test                 # suíte completa
+python manage.py test tests.test_mvp  # só os testes de integração do MVP
+ruff check .                          # lint usado na CI
+```
+
+As APIs externas (embeddings e LLM) são mockadas: a suíte roda sem chave e
+sem rede. A cobertura de cada critério de aceitação está em
+[`docs/especificacao.md`](docs/especificacao.md) (seção 8.1).
+
+A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda em todo
+push e PR: `ruff check .`, verificação do CSS do Tailwind, `manage.py check`,
+`makemigrations --check` e `manage.py test` contra um PostgreSQL + pgvector de
+serviço. Em push na `master`, publica a imagem Docker no GitHub Container
+Registry.
+
+## 9. Comandos úteis e solução de problemas
 
 | Comando | Para quê |
 | --- | --- |
@@ -798,22 +554,7 @@ A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina l
 | `python manage.py run_telegram_bot` | bot do Telegram em modo polling |
 | `python manage.py telegram_webhook set\|info\|delete` | registrar, consultar ou remover o webhook |
 | `python manage.py test` | suíte de testes (exige o banco rodando, inclusive para os testes sem banco) |
-| `TAILWINDCSS_VERSION=v4.3.5 tailwindcss -i assets/tailwind.css -o static/css/tailwind.css --minify` | regenerar o CSS do Tailwind após mudar classes nos templates (`pip install -r requirements-dev.txt`; detalhes abaixo) |
-
-**Tailwind CSS e layout (issues #67 e #70)**
-
-Todo o layout usa Tailwind v4 com o **visual do shadcn/ui**: os tokens de
-cor e de raio e os componentes base (`btn`, `btn-outline`, `card`, `badge`,
-`alert`, `field`, `list`…) ficam em `assets/tailwind.css` e são usados
-direto nos templates Django — sem React e sem Node. O arquivo gerado
-`static/css/tailwind.css` é versionado, então rodar o projeto (16.2) ou a
-imagem Docker não exige nenhum build.
-
-Só quem **adiciona ou remove classes** em `templates/`, `apps/` ou
-`static/js/` precisa regenerar o CSS com o comando da tabela acima (o CLI é
-baixado na primeira execução, sem Node/npm) e commitar o resultado — a CI
-falha se o `static/css/tailwind.css` estiver desatualizado. A decisão está
-em [`docs/decisoes.md`](docs/decisoes.md) (item 1.12).
+| `TAILWINDCSS_VERSION=v4.3.5 tailwindcss -i assets/tailwind.css -o static/css/tailwind.css --minify` | regenerar o CSS do Tailwind após mudar classes nos templates (seção 6) |
 
 **Problemas comuns**
 
