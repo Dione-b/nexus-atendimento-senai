@@ -24,6 +24,7 @@ Adotados para simplificar o desenvolvimento do MVP:
 | Arquitetura | Monólito modular (`config/` + `apps/`) | `README.md`, seção 9 |
 | Banco | PostgreSQL + pgvector num único serviço (relacional e vetorial) | `docker-compose.yml` |
 | Interface | Django Templates + HTMX, mobile-first | `templates/`, `static/` |
+| Estilos | CSS próprio (`base.css`) + Tailwind CSS com prefixo `tw:` (item 1.12) | `static/css/`, `assets/tailwind.css` |
 
 ### 1.2 Provedor e modelo de LLM — issue #28, PR #33
 
@@ -201,6 +202,39 @@ Consequências operacionais: o código de vínculo é revogável (gerar novo em
 Minha conta invalida o anterior) e não é senha — não dá acesso a nada; o
 cache do limite é por processo, então em produção multi-processo use um
 backend de cache compartilhado (ex.: Redis) sem mudar o código.
+
+### 1.12 Tailwind CSS como dependência visual — issue #67
+
+**CLI standalone do Tailwind v4 (`pytailwindcss`, sem Node/npm) com o CSS
+gerado versionado**: `assets/tailwind.css` é a entrada e o build grava
+`static/css/tailwind.css`, carregado no `base.html` depois do `base.css`.
+Como o arquivo gerado é commitado, `runserver`, `collectstatic` e a imagem
+Docker funcionam sem passo extra e sem Node em produção.
+
+Alternativas descartadas: build com Node/npm (exigiria Node no ambiente de
+dev, no `Dockerfile` e na CI) e Tailwind por CDN (dependência externa e CSS
+gerado no navegador, não recomendado em produção).
+
+Para não haver regressão visual nas telas existentes:
+
+- **sem preflight** — só o tema e as utilities são importados; o `base.css`
+  continua sendo o estilo base;
+- **prefixo `tw:`** — as classes ficam `tw:flex`, `tw:md:gap-4` etc., sem
+  colidir com classes do projeto como `.container` e `.sr-only`.
+
+| Variável | Padrão | Observação |
+| --- | --- | --- |
+| `TAILWINDCSS_VERSION` | `v4.3.5` | lida só pelo CLI no build (não vai para a `.env`); fixada na CI |
+
+Onde foi implementado: `assets/tailwind.css` (entrada), `templates/base.html`,
+`requirements-dev.txt` (`pytailwindcss`), `.github/workflows/ci.yml` (passo
+que falha se o CSS versionado estiver desatualizado) e
+`tests/test_interface.py::TailwindCssTests`.
+
+Consequências operacionais: ao usar uma classe `tw:` nova em um template,
+rode o build (README §16.6) e commite o `static/css/tailwind.css`; caso
+contrário a CI falha. Atualizar o Tailwind = trocar a versão na CI e no
+comando de build e regenerar o CSS.
 
 ---
 

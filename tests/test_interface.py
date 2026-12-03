@@ -64,6 +64,30 @@ class BaseCssTests(SimpleTestCase):
             self.assertIn(classe, css, f"classe {classe} ausente do base.css")
 
 
+class TailwindCssTests(SimpleTestCase):
+    """Issue #67 — Tailwind CSS integrado sem regressão visual."""
+
+    def test_base_html_carrega_tailwind_depois_do_base_css(self):
+        html = (BASE_DIR / "templates" / "base.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("css/tailwind.css", html)
+        self.assertLess(html.index("css/base.css"), html.index("css/tailwind.css"))
+
+    def test_tailwind_gera_apenas_classes_com_prefixo(self):
+        # Sem prefixo, utilities como .container colidiriam com o base.css.
+        css = (BASE_DIR / "static" / "css" / "tailwind.css").read_text(
+            encoding="utf-8"
+        )
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        classes = re.findall(r"(?<![\w-])\.(-?[A-Za-z_\\][\w\\:.-]*)", css)
+        for classe in classes:
+            self.assertTrue(
+                classe.startswith("tw\\:"),
+                f"classe .{classe} gerada sem o prefixo tw:",
+            )
+
+
 class EntradaDoChatTests(TestCase):
     """A lista de conversas é a entrada do chat no navegador (US01, US03)."""
 

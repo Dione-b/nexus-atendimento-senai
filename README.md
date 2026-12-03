@@ -35,6 +35,7 @@ Arquitetura centralizada com múltiplos canais de atendimento e armazenamento re
 | Django Templates     | Renderização das interfaces       |
 | HTMX                 | Interatividade no frontend        |
 | HTML e CSS           | Interface mobile-first            |
+| Tailwind CSS         | Utilitários de estilo (prefixo `tw:`) |
 | PostgreSQL           | Persistência relacional           |
 | pgvector             | Armazenamento e busca vetorial    |
 | Telegram Bot API     | Integração com Telegram           |
@@ -275,6 +276,9 @@ nexus/
 │   ├── css/
 │   └── js/
 │
+├── assets/
+│   └── tailwind.css      # entrada do Tailwind → static/css/tailwind.css
+│
 ├── tests/
 ├── documents/
 ├── docs/
@@ -318,7 +322,7 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 
 ## **12. Roadmap de desenvolvimento**
 
-**Progresso do projeto: 84% — 21 de 25 tarefas**
+**Progresso do projeto: 96% — 24 de 25 tarefas**
 
 **Sprint 01 — Fundação (4/4)**
 
@@ -341,7 +345,7 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 - [x] Integrar LLM
 - [x] Implementar pipeline de respostas
 
-**Sprint 04 — Atendimento Web (3/4)**
+**Sprint 04 — Atendimento Web (4/4)**
 
 - [x] Construir interface mobile-first (issue #13)
 - [x] Integrar HTMX (issue #14)
@@ -353,15 +357,15 @@ A organização segue uma arquitetura de monólito modular, separando responsabi
 - [x] Configurar bot (issue #17)
 - [x] Implementar integração (issue #18)
 - [x] Gerenciar sessões (issue #19)
-- [ ] Reutilizar pipeline RAG (issue #20)
+- [x] Reutilizar pipeline RAG (issue #20)
 
-**Sprint 06 — Segurança e qualidade (3/5)**
+**Sprint 06 — Segurança e qualidade (5/5)**
 
 - [x] Implementar guardrails (issue #21)
-- [ ] Testar Prompt Injection (issue #22)
+- [x] Testar Prompt Injection (issue #22)
 - [x] Implementar feedback e monitoramento (issue #23)
 - [x] Executar testes de integração (issue #24)
-- [ ] Documentar a aplicação (issue #25)
+- [x] Documentar a aplicação (issue #25)
 
 ## **13. Critérios de aceitação do MVP**
 
@@ -402,7 +406,7 @@ pip install -r requirements-dev.txt
 # 2) banco PostgreSQL + pgvector (só o serviço db)
 docker compose up -d db
 
-# 3) suíte completa (306 testes)
+# 3) suíte completa (329 testes)
 python manage.py test
 
 # apenas os testes de integração do MVP
@@ -481,6 +485,7 @@ chaves de API na `.env` (critério de aceitação da issue #25).
 | pip                       | —             | instalação de `requirements.txt`                                        |
 | Git                       | —             | obter o código                                                          |
 | Docker com Docker Compose | 2             | sobe o PostgreSQL + pgvector (`docker-compose.yml`)                     |
+| Node/npm                  | —             | **não é necessário** — o Tailwind usa o CLI standalone e o CSS gerado é versionado (issue #67) |
 | Chave da Anthropic        | —             | geração de respostas (`ANTHROPIC_API_KEY`)                              |
 | Chave do OpenRouter       | —             | geração de embeddings (`EMBEDDING_API_KEY`)                             |
 | Conta ngrok               | —             | opcional — apenas para o webhook do Telegram em desenvolvimento (16.5) |
@@ -744,11 +749,11 @@ com qualquer provedor compatível:
 
 ### **16.5 Bot do Telegram**
 
-O bot é configurado (issue #17), mantém sessões e contexto (issue #19,
-US06–US09) e recebe mensagens tanto por polling quanto por webhook
-(issue #18). Nos dois modos ele responde pelo **mesmo pipeline RAG** do chat
-Web (`pipeline.answer_question()`, RN06). A validação formal da RN06 no
-Telegram (issue #20) ainda está aberta.
+O bot é configurado (issue #17) e mantém sessões e contexto (issue #19,
+US06–US09). No modo polling ele já responde pelo **mesmo pipeline RAG** do chat
+Web (`pipeline.answer_question()`, RN06). A integração por webhook (issue #18)
+ainda está aberta; a validação da RN06 nos dois canais já é coberta por
+`EquivalenciaCanaisTests` (issue #20, encerrada).
 
 **O guia completo de criação e validação do bot está em
 [`apps/telegram/README.md`](apps/telegram/README.md)** — inclui o passo a passo
@@ -793,6 +798,21 @@ A API local do agente ngrok fica em http://127.0.0.1:4040 (somente na máquina l
 | `python manage.py run_telegram_bot` | bot do Telegram em modo polling |
 | `python manage.py telegram_webhook set\|info\|delete` | registrar, consultar ou remover o webhook |
 | `python manage.py test` | suíte de testes (exige o banco rodando, inclusive para os testes sem banco) |
+| `TAILWINDCSS_VERSION=v4.3.5 tailwindcss -i assets/tailwind.css -o static/css/tailwind.css --minify` | regenerar o CSS do Tailwind após usar uma classe `tw:` nova (`pip install -r requirements-dev.txt`; detalhes abaixo) |
+
+**Tailwind CSS (issue #67)**
+
+O Tailwind v4 entra **sem o reset (preflight) e com o prefixo `tw:`**: o
+`base.css` continua sendo o estilo base e as classes utilitárias são
+escritas como `class="tw:flex tw:gap-2 tw:md:flex-row"`, sem colidir com as
+classes do projeto. O arquivo gerado `static/css/tailwind.css` é versionado,
+então rodar o projeto (16.2) ou a imagem Docker não exige nenhum build.
+
+Só quem **adiciona ou remove uma classe `tw:`** em `templates/`, `apps/` ou
+`static/js/` precisa regenerar o CSS com o comando da tabela acima (o CLI é
+baixado na primeira execução, sem Node/npm) e commitar o resultado — a CI
+falha se o `static/css/tailwind.css` estiver desatualizado. A decisão está
+em [`docs/decisoes.md`](docs/decisoes.md) (item 1.12).
 
 **Problemas comuns**
 
